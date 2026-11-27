@@ -153,7 +153,7 @@ export async function loadBookExtension(storyId, directory = CONTENT_DIR, baseli
   if (book.storyId !== storyId || !inventory[storyId] || !Array.isArray(book.chapters)) {
     throw new Error(`${storyId}: dosya kimliği veya bölüm listesi eşleşmiyor.`);
   }
-  const chapters = book.chapters.filter(chapter => chapter.omitFromPackage !== true).map(chapter => {
+  const chapters = book.chapters.map(chapter => {
     const { additionalParagraphs = [], paragraphs, ...fields } = chapter;
     if (!Array.isArray(additionalParagraphs) ||
         additionalParagraphs.some(paragraph => typeof paragraph !== "string" || !paragraph.trim()) ||
