@@ -1,0 +1,182 @@
+{
+  "launch_01-kayip-renkler-atlasi": {
+    "title": "Kayıp Renkler Atlası",
+    "chapterCount": 6,
+    "lastChapterId": "launch_01-kayip-renkler-atlasi_chapter_6",
+    "lastChapterOrder": 6,
+    "lastChapterTitle": "Atlasın Yeni Cebi",
+    "lastChapterSha256": "1367a1a8590969cc2a821cd66290bf2c99d2ab55f689db2b483245b402080081",
+    "existingChaptersSha256": "cbe22e63bfe05f7a1171b9cf39911a3db903221166ec22c8a70e76b80fb5b0fd"
+  },
+  "launch_02-saat-dokuzu-gecmeden": {
+    "title": "Saat Dokuzu Geçmeden",
+    "chapterCount": 6,
+    "lastChapterId": "launch_02-saat-dokuzu-gecmeden_chapter_6",
+    "lastChapterOrder": 6,
+    "lastChapterTitle": "Açık Davet",
+    "lastChapterSha256": "cd10106a14fe9465412cc665030c3f20df267a65cef2e53c5e187928f2c23227",
+    "existingChaptersSha256": "db30a21103d069fb5b504a9166dcfe53c0affe0f2c0a37cad4144529a3c9e147"
+  },
+  "launch_03-sardunya-apartmani": {
+    "title": "Sardunya Apartmanı",
+    "chapterCount": 6,
+    "lastChapterId": "launch_03-sardunya-apartmani_chapter_6",
+    "lastChapterOrder": 6,
+    "lastChapterTitle": "Altı Numaranın Anahtarı",
+    "lastChapterSha256": "85ecbdda4476d17b3a71fa5c5ab80fa055769d9d9968c0d40f9993630273483e",
+    "existingChaptersSha256": "9d9d1bd7d853dc8d14a3fc41921438d0be0e0c941855b62b54e192e2e88df0f7"
+  },
+  "launch_04-bulut-postanesi": {
+    "title": "Bulut Postanesi",
+    "chapterCount": 7,
+    "lastChapterId": "launch_04-bulut-postanesi_chapter_7",
+    "lastChapterOrder": 7,
+    "lastChapterTitle": "Yeryüzü Şubesi",
+    "lastChapterSha256": "f9e7a38e6455d2a6cce1673d9a801bd1ba0f04c8bc2e7acd1052343e07baece7",
+    "existingChaptersSha256": "744e9b4c0dee46c396d877ee5334913afa34d460c1708d3f8135da83e6c7f6a9"
+  },
+  "launch_05-kod-adi-papatya": {
+    "title": "Kod Adı Papatya",
+    "chapterCount": 6,
+    "lastChapterId": "launch_05-kod-adi-papatya_chapter_6",
+    "lastChapterOrder": 6,
+    "lastChapterTitle": "Açık Defter",
+    "lastChapterSha256": "e2a62f75b55340d127a9d005664c8a5b9f4d3f8364b5a85b21e472916c119c39",
+    "existingChaptersSha256": "f114bd3f813b415bd7cca6eec7d6a6189e80abd03a68fcffc6203ec53c031c3e"
+  },
+  "launch_06-mavi-defterin-rotasi": {
+    "title": "Mavi Defterin Rotası",
+    "chapterCount": 6,
+    "lastChapterId": "launch_06-mavi-defterin-rotasi_chapter_6",
+    "lastChapterOrder": 6,
+    "lastChapterTitle": "Eve Giden Yeni Yol",
+    "lastChapterSha256": "410ff2bc89e531797be35f2c4cc6db0375e9f4af5a571f352708ef1d17db010f",
+    "existingChaptersSha256": "c763b63f4a09590642916fc1cb7ca6f10ae17143c465ef7cd664b3f9526a7fda"
+  },
+  "launch_07-catida-kucuk-orkestra": {
+    "title": "Çatıdaki Küçük Orkestra",
+    "chapterCount": 7,
+    "lastChapterId": "launch_07-catida-kucuk-orkestra_chapter_7",
+    "lastChapterOrder": 7,
+    "lastChapterTitle": "Yeni Parçanın İlk Boşluğu",
+    "lastChapterSha256": "405385dd47eb6a305cbd29776e4b256a9de8e6b41ca0d3bd3f19fe11a464b744",
+    "existingChaptersSha256": "49aebd6e333bd385505373e744b623e8a3a130dc96bb11c800a5661a9a4cdd5f"
+  },
+  "launch_08-bir-fincanlik-gezegen": {
+    "title": "Bir Fincanlık Gezegen",
+    "chapterCount": 6,
+    "lastChapterId": "launch_08-bir-fincanlik-gezegen_chapter_6",
+    "lastChapterOrder": 6,
+    "lastChapterTitle": "Bir Sonraki Döngü",
+    "lastChapterSha256": "20b6a8e707ba206b49b25a8b672c29be74860f374030331815eb6860cc534b0d",
+    "existingChaptersSha256": "30c6e7e7d235f6b5e1f30f1e4aa16ca8897b6ef8bf97196cd34a3d1fdcf935aa"
+  },
+  "launch_09-kumaslara-cizilen-deniz": {
+    "title": "Kumaşlara Çizilen Deniz",
+    "chapterCount": 8,
+    "lastChapterId": "launch_09-kumaslara-cizilen-deniz_chapter_8",
+    "lastChapterOrder": 8,
+    "lastChapterTitle": "Yeni Kumaşın İlk Çizgisi",
+    "lastChapterSha256": "31fe274ffc01e1a38aa97e6e2d0f35e87200420070b88a082ff9aeef3aea7f42",
+    "existingChaptersSha256": "3506796062e0b35afd644f8b1a9ed43fce266dafdd797ae1816eca48f78b20de"
+  },
+  "launch_10-yarin-acilacak-bahce": {
+    "title": "Yarın Açılacak Bahçe",
+    "chapterCount": 8,
+    "lastChapterId": "launch_10-yarin-acilacak-bahce_chapter_8",
+    "lastChapterOrder": 8,
+    "lastChapterTitle": "İlk Hasattan Sonra",
+    "lastChapterSha256": "8088eafb998d6c599099354502ac81a164f3d4caad67d122e63850620d960106",
+    "existingChaptersSha256": "d4078e1dcc1b09b3cd5d3212e58e7b4d0c6be72e38ab2986246c3ee7c87b397b"
+  },
+  "launch_11-iki-ayin-haritasi": {
+    "title": "İki Ayın Haritası",
+    "chapterCount": 6,
+    "lastChapterId": "launch_11-iki-ayin-haritasi_chapter_6",
+    "lastChapterOrder": 6,
+    "lastChapterTitle": "Kenarda Kalan Yer",
+    "lastChapterSha256": "0b5c31a8fd13d3cbcafee61a1a0a796c1fd6de82ac7457bc982b8fe05b6dd42b",
+    "existingChaptersSha256": "358ea30dd74a13645270eca876e88f8815df1265f22ab8cb7651133a0ada8723"
+  },
+  "launch_12-saat-kulesinin-sirri": {
+    "title": "Saat Kulesinin Sırrı",
+    "chapterCount": 6,
+    "lastChapterId": "launch_12-saat-kulesinin-sirri_chapter_6",
+    "lastChapterOrder": 6,
+    "lastChapterTitle": "Saatinde Çalan Çan",
+    "lastChapterSha256": "fdc87b3cc623b361bf0cc216e758fcb7481162dc9ceac8ab5b06d1eb45d9b736",
+    "existingChaptersSha256": "0fc963863994ae12878fa0f358179ecaf5d0a91b818d5fa911a6d7eef9c6ff6f"
+  },
+  "launch_13-cam-kalenin-alti": {
+    "title": "Cam Kalenin Altı",
+    "chapterCount": 6,
+    "lastChapterId": "launch_13-cam-kalenin-alti_chapter_6",
+    "lastChapterOrder": 6,
+    "lastChapterTitle": "Atölyenin Yeni Kuralı",
+    "lastChapterSha256": "0bf58c5df5631bfd15cbbee5fd45c33d7cddff85a5ff8b609c0e5bc0564ac5c3",
+    "existingChaptersSha256": "ced8326cfec6608b27f1d73db6191ba7e8f13d678cc4d505d0c08a62384b44d7"
+  },
+  "launch_14-yitik-yildizin-pesinde": {
+    "title": "Yitik Yıldızın Peşinde",
+    "chapterCount": 6,
+    "lastChapterId": "launch_14-yitik-yildizin-pesinde_chapter_6",
+    "lastChapterOrder": 6,
+    "lastChapterTitle": "Kurtarılan Kayıt",
+    "lastChapterSha256": "0494577ff76d5f5d045db34d8c29a96702a6fae3e725b434541ea35ee1fa02d2",
+    "existingChaptersSha256": "2814b6e0e648da4cfeff387bd9f50f8662040f883949aefdf63ef8596d1ee587"
+  },
+  "launch_15-golge-pazari": {
+    "title": "Gölge Pazarı",
+    "chapterCount": 6,
+    "lastChapterId": "launch_15-golge-pazari_chapter_6",
+    "lastChapterOrder": 6,
+    "lastChapterTitle": "Doğru Hikâye",
+    "lastChapterSha256": "504a61a599a4c366b38dbae16d0b1cfe0bf8a3565477b876fc55d731c747ba2b",
+    "existingChaptersSha256": "dec1bbc2fb86fbd639676b9e73a5ad6e1af8dbc9002f99a6ec92e0abc5b9b55d"
+  },
+  "launch_16-son-kapinin-anahtari": {
+    "title": "Son Kapının Anahtarı",
+    "chapterCount": 6,
+    "lastChapterId": "launch_16-son-kapinin-anahtari_chapter_6",
+    "lastChapterOrder": 6,
+    "lastChapterTitle": "Açılmadan Öğrenilen",
+    "lastChapterSha256": "5a35f8385f1cd8b414a0045937d649e4a784b041e35ef52ea7c25cb70b09c18c",
+    "existingChaptersSha256": "77ff5efc722c8fb56bff38cbb7413af4f69f0288fab1af168407f93ffa1397ca"
+  },
+  "launch_17-fenerin-ardindaki-ses": {
+    "title": "Fenerin Yanında Bir Yaz",
+    "chapterCount": 6,
+    "lastChapterId": "launch_17-fenerin-ardindaki-ses_chapter_6",
+    "lastChapterOrder": 6,
+    "lastChapterTitle": "Yazdan Sonra",
+    "lastChapterSha256": "1c2686401dccc5d926c3e8c0ee1be67d002984091d02182f607ab8ee31d4a3e4",
+    "existingChaptersSha256": "cb6cef3f205d0fb72f2a11f76251fad2b3be5a9b21622c5b6d11dc08eb8142b3"
+  },
+  "launch_18-tersine-isleyen-saat": {
+    "title": "Geç Kalan Mektuplar",
+    "chapterCount": 6,
+    "lastChapterId": "launch_18-tersine-isleyen-saat_chapter_6",
+    "lastChapterOrder": 6,
+    "lastChapterTitle": "Açık Adres",
+    "lastChapterSha256": "73633f16b3030942bf932b77d1012bc862cdc227d8be70dff648fcc6ccce0772",
+    "existingChaptersSha256": "e42de2e74c1f9ea9847a1909e459952711c23126fce22d879e5b60eaaf80ae4a"
+  },
+  "launch_19-tas-bahcenin-varisi": {
+    "title": "Son Raundun Öncesi",
+    "chapterCount": 6,
+    "lastChapterId": "launch_19-tas-bahcenin-varisi_chapter_6",
+    "lastChapterOrder": 6,
+    "lastChapterTitle": "Ertesi Antrenman",
+    "lastChapterSha256": "a67f923065b62b7221ab2b1d55f535413a1d0ede3ca285e5b79755eedd7e378a",
+    "existingChaptersSha256": "17be0bbcac2d06b076c3987a0d8422fe4007528eda4035c6f0ffb092e460a8a0"
+  },
+  "launch_20-mor-ejderhanin-yemini": {
+    "title": "Minderdeki Söz",
+    "chapterCount": 6,
+    "lastChapterId": "launch_20-mor-ejderhanin-yemini_chapter_6",
+    "lastChapterOrder": 6,
+    "lastChapterTitle": "Selam",
+    "lastChapterSha256": "bb8c30df633d2f385d4b6f8ca8e83266f89d059af9d4f0efdbced7fc6de63f1b",
+    "existingChaptersSha256": "486763e0be3628b4cc6bbadd0fa5f1c7317d5b586540dd6d646bc08970653350"
+  }
+}
