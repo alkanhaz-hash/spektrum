@@ -112,3 +112,17 @@ mtime_ms = 1795518574568
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:b4daaf7c-898e-4f14-b630-1fba06ded765/f4889064-6a1f-442b-b996-9c7d007da055/f1529170-2ced-4eed-b296-648828597c37"
 storage_version_token = "1795518666092086"
 content_type = "image/png"
+
+[[outputs]]
+id = "SOIwgglVOgaYoDHJAYVxZ"
+uri = "file://generated-artifacts/spektrum-ten-english-books.html"
+type = "html"
+title = "SPEKTRUM — 10 İngilizce Kitap"
+description = "10 özgün İngilizce kitap, toplam 30 bölüm ve 17.465 kelime. Her bölüm 566–600 kelime. Okunabilir dosya; uygulamaya henüz yayımlanmadı."
+logical_id = "096836dd-aba3-4e28-97ad-22621b43237d"
+content_hash = "sha256:527ac484cc4b220576bb8ee30acfab554e5ab430bceb2614a36f0a5d38e7ba0c"
+size = 115965
+mtime_ms = 1795779005218
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:b4daaf7c-898e-4f14-b630-1fba06ded765/096836dd-aba3-4e28-97ad-22621b43237d/17b8fb60-f892-45b1-ac4d-a8074ba4e6fe"
+storage_version_token = "1795779033525058"
+content_type = "text/html"
