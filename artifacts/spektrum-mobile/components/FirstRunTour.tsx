@@ -5,6 +5,7 @@ import { usePathname } from "expo-router";
 import {
   Modal,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -14,78 +15,39 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLocale } from "@/contexts/LocaleContext";
 import { useColors } from "@/hooks/useColors";
+import tourCopy from "./first-run-tour-copy.json";
 
+type TourIcon =
+  | "home"
+  | "compass"
+  | "book-open"
+  | "headphones"
+  | "users"
+  | "message-circle"
+  | "bell"
+  | "edit-2"
+  | "upload";
+
+type TourStep = {
+  title: string;
+  body: string;
+  visualLabel: string;
+  visualTitle: string;
+  visualCaption: string;
+  icon: TourIcon;
+};
+
+type TourCopy = {
+  skip: string;
+  back: string;
+  continue: string;
+  finish: string;
+  steps: TourStep[];
+};
+
+const COPY = tourCopy as Record<"tr" | "en", TourCopy>;
 const STORAGE_KEY = "spektrum:first-run-tour:complete";
 const NEW_ACCOUNT_TOUR_WINDOW_MS = 24 * 60 * 60 * 1000;
-
-const COPY = {
-  tr: {
-    eyebrow: "SPEKTRUM'A HOŞ GELDİN",
-    skip: "Turu geç",
-    continue: "Devam et",
-    finish: "Keşfetmeye başla",
-    stepLabel: (step: number) => `ADIM ${step} / 3`,
-    steps: [
-      {
-        title: "Sana göre hikâyeler keşfet.",
-        body: "Keşfet'te türlere göz at, yeni yazarlarla tanış ve sıradaki favori hikâyeni bul.",
-        visualLabel: "KEŞFET",
-        visualTitle: "Yeni dünyalara açıl",
-        visualCaption: "Her hikâye başka bir başlangıç.",
-        icon: "compass" as const,
-      },
-      {
-        title: "Her paragrafta sohbete katıl.",
-        body: "Okurken bir paragrafın altına düşünceni bırak. Yazarla ve diğer okurlarla aynı hikâyede buluş.",
-        visualLabel: "OKUMA NOTU",
-        visualTitle: "“Bu cümle içimde kaldı.”",
-        visualCaption: "Paragrafa yorum ekle",
-        icon: "message-circle" as const,
-      },
-      {
-        title: "Kendi hikâyeni paylaş.",
-        body: "Yaz bölümünde hikâyeni oluştur, bölümlerini düzenle ve Spektrum topluluğuyla buluştur.",
-        visualLabel: "YAZI MASASI",
-        visualTitle: "Anlatılmayı bekleyen bir hikâye var.",
-        visualCaption: "İlk satır senden.",
-        icon: "edit-2" as const,
-      },
-    ],
-  },
-  en: {
-    eyebrow: "WELCOME TO SPEKTRUM",
-    skip: "Skip tour",
-    continue: "Continue",
-    finish: "Start exploring",
-    stepLabel: (step: number) => `STEP ${step} / 3`,
-    steps: [
-      {
-        title: "Find stories that feel like yours.",
-        body: "Browse genres in Discover, meet new authors, and find the story you will want to stay with.",
-        visualLabel: "DISCOVER",
-        visualTitle: "Open a door to somewhere new",
-        visualCaption: "Every story is a different beginning.",
-        icon: "compass" as const,
-      },
-      {
-        title: "Join the conversation, paragraph by paragraph.",
-        body: "Leave a thought beneath a paragraph as you read. Meet the author and other readers inside the story.",
-        visualLabel: "READING NOTE",
-        visualTitle: "“That line stayed with me.”",
-        visualCaption: "Add a paragraph comment",
-        icon: "message-circle" as const,
-      },
-      {
-        title: "Put your own story into words.",
-        body: "Create a story in Write, shape its chapters, and share it with the Spektrum community.",
-        visualLabel: "WRITING DESK",
-        visualTitle: "There is a story waiting to be told.",
-        visualCaption: "The first line is yours.",
-        icon: "edit-2" as const,
-      },
-    ],
-  },
-} as const;
 
 export default function FirstRunTour() {
   const colors = useColors();
@@ -103,6 +65,10 @@ export default function FirstRunTour() {
   const completing = useRef(false);
   const copy = locale === "en" ? COPY.en : COPY.tr;
   const current = copy.steps[step];
+  const isLastStep = step === copy.steps.length - 1;
+  const stepLabel = locale === "en"
+    ? `STEP ${step + 1} / ${copy.steps.length}`
+    : `ADIM ${step + 1} / ${copy.steps.length}`;
 
   useEffect(() => {
     let active = true;
@@ -145,7 +111,7 @@ export default function FirstRunTour() {
   }, [authLoading, completed, isNewAccount, ready, user]);
 
   const advance = () => {
-    if (step < copy.steps.length - 1) {
+    if (!isLastStep) {
       setStep((currentStep) => currentStep + 1);
     } else {
       void completeTour();
@@ -204,85 +170,89 @@ export default function FirstRunTour() {
             </Pressable>
           </View>
 
-          <View
-            accessibilityRole="progressbar"
-            accessibilityLabel={copy.stepLabel(step + 1)}
-            accessibilityValue={{ min: 1, max: 3, now: step + 1 }}
-            style={styles.progressTrack}
+          <ScrollView
+            style={styles.contentScroll}
+            contentContainerStyle={styles.content}
+            showsVerticalScrollIndicator={false}
           >
-            {copy.steps.map((item, index) => (
-              <View
-                key={item.visualLabel}
-                style={[
-                  styles.progressSegment,
-                  { backgroundColor: index <= step ? colors.primary : colors.border },
-                ]}
-              />
-            ))}
-          </View>
-
-          <View
-            style={[
-              styles.illustration,
-              { backgroundColor: colors.muted, borderColor: colors.border },
-            ]}
-            accessible
-            accessibilityLabel={`${current.visualLabel}. ${current.visualTitle}`}
-          >
-            <View style={styles.illustrationTop}>
-              <View style={[styles.iconTile, { backgroundColor: colors.primary + "1A" }]}>
-                <Feather name={current.icon} size={20} color={colors.primary} />
-              </View>
-              <Text style={[styles.visualEyebrow, { color: colors.mutedForeground }]}>
-                {current.visualLabel}
-              </Text>
-              <View style={[styles.visualRule, { backgroundColor: colors.border }]} />
-            </View>
-            <Text style={[styles.visualTitle, { color: colors.foreground }]}>
-              {current.visualTitle}
-            </Text>
-            <View style={styles.visualBottom}>
-              <View style={[styles.visualAccent, { backgroundColor: colors.secondary }]} />
-              <Text style={[styles.visualCaption, { color: colors.mutedForeground }]}>
-                {current.visualCaption}
-              </Text>
-              {step === 1 ? (
-                <View style={[styles.commentMark, { borderColor: colors.primary }]}>
-                  <Feather name="message-square" size={13} color={colors.primary} />
-                </View>
-              ) : null}
-            </View>
-          </View>
-
-          <View style={styles.copyBlock}>
-            <Text style={[styles.stepLabel, { color: colors.primary }]}>{copy.stepLabel(step + 1)}</Text>
-            <Text
-              accessibilityRole="header"
-              style={[styles.title, { color: colors.foreground }]}
+            <View
+              accessibilityRole="progressbar"
+              accessibilityLabel={stepLabel}
+              accessibilityLiveRegion="polite"
+              accessibilityValue={{ min: 1, max: copy.steps.length, now: step + 1 }}
+              style={styles.progressTrack}
             >
-              {current.title}
-            </Text>
-            <Text style={[styles.body, { color: colors.mutedForeground }]}>{current.body}</Text>
-          </View>
-
-          <View style={styles.footer}>
-            <View style={styles.dots} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
               {copy.steps.map((item, index) => (
                 <View
                   key={item.visualLabel}
                   style={[
-                    styles.dot,
-                    {
-                      width: index === step ? 22 : 6,
-                      backgroundColor: index === step ? colors.primary : colors.border,
-                    },
+                    styles.progressSegment,
+                    { backgroundColor: index <= step ? colors.primary : colors.border },
                   ]}
                 />
               ))}
             </View>
+
+            <View
+              style={[
+                styles.illustration,
+                { backgroundColor: colors.muted, borderColor: colors.border },
+              ]}
+              accessible
+              accessibilityLabel={`${current.visualLabel}. ${current.visualTitle}. ${current.visualCaption}`}
+            >
+              <View style={styles.illustrationTop}>
+                <View style={[styles.iconTile, { backgroundColor: colors.primary + "1A" }]}>
+                  <Feather name={current.icon} size={20} color={colors.primary} />
+                </View>
+                <Text style={[styles.visualEyebrow, { color: colors.mutedForeground }]}>
+                  {current.visualLabel}
+                </Text>
+                <View style={[styles.visualRule, { backgroundColor: colors.border }]} />
+              </View>
+              <Text style={[styles.visualTitle, { color: colors.foreground }]}>
+                {current.visualTitle}
+              </Text>
+              <View style={styles.visualBottom}>
+                <View style={[styles.visualAccent, { backgroundColor: colors.secondary }]} />
+                <Text style={[styles.visualCaption, { color: colors.mutedForeground }]}>
+                  {current.visualCaption}
+                </Text>
+              </View>
+            </View>
+
+            <View style={styles.copyBlock}>
+              <Text
+                accessibilityRole="header"
+                accessibilityLiveRegion="polite"
+                style={[styles.stepLabel, { color: colors.primary }]}
+              >
+                {stepLabel}
+              </Text>
+              <Text accessibilityRole="header" style={[styles.title, { color: colors.foreground }]}>
+                {current.title}
+              </Text>
+              <Text style={[styles.body, { color: colors.mutedForeground }]}>{current.body}</Text>
+            </View>
+          </ScrollView>
+
+          <View style={[styles.footer, { borderTopColor: colors.border }]}>
+            {step > 0 ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={copy.back}
+                onPress={() => setStep((currentStep) => Math.max(0, currentStep - 1))}
+                style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
+              >
+                <Feather name="chevron-left" size={17} color={colors.foreground} />
+                <Text style={[styles.backButtonText, { color: colors.foreground }]}>{copy.back}</Text>
+              </Pressable>
+            ) : (
+              <View style={styles.backSpacer} />
+            )}
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={step === 2 ? copy.finish : copy.continue}
+              accessibilityLabel={isLastStep ? copy.finish : copy.continue}
               onPress={advance}
               style={({ pressed }) => [
                 styles.primaryButton,
@@ -291,10 +261,10 @@ export default function FirstRunTour() {
               ]}
             >
               <Text style={[styles.primaryButtonText, { color: colors.primaryForeground }]}>
-                {step === 2 ? copy.finish : copy.continue}
+                {isLastStep ? copy.finish : copy.continue}
               </Text>
               <Feather
-                name={step === 2 ? "arrow-right" : "chevron-right"}
+                name={isLastStep ? "arrow-right" : "chevron-right"}
                 size={17}
                 color={colors.primaryForeground}
               />
@@ -316,17 +286,19 @@ const styles = StyleSheet.create({
   sheet: {
     width: "100%",
     maxWidth: 440,
+    maxHeight: "100%",
     alignSelf: "center",
     borderWidth: 1,
     borderRadius: 26,
     paddingHorizontal: 22,
-    paddingTop: 20,
-    paddingBottom: 22,
+    paddingTop: 16,
+    paddingBottom: 10,
     shadowColor: "#080711",
     shadowOffset: { width: 0, height: 18 },
     shadowOpacity: 0.24,
     shadowRadius: 30,
     elevation: 12,
+    overflow: "hidden",
   },
   topline: {
     flexDirection: "row",
@@ -346,16 +318,18 @@ const styles = StyleSheet.create({
   markLine: { width: 12, height: 2, borderRadius: 2, backgroundColor: "#FFFFFF" },
   markLineShort: { width: 8, height: 2, borderRadius: 2, backgroundColor: "#FFFFFF" },
   brandName: { fontSize: 12, fontFamily: "Inter_700Bold", letterSpacing: 2.1 },
-  skipButton: { minHeight: 40, justifyContent: "center", paddingHorizontal: 4 },
+  skipButton: { minHeight: 44, justifyContent: "center", paddingHorizontal: 4 },
   skipText: { fontSize: 13, fontFamily: "Inter_500Medium" },
-  progressTrack: { flexDirection: "row", gap: 5, marginTop: 19, marginBottom: 18 },
+  contentScroll: { flexShrink: 1 },
+  content: { paddingBottom: 12 },
+  progressTrack: { flexDirection: "row", gap: 4, marginTop: 14, marginBottom: 14 },
   progressSegment: { height: 3, flex: 1, borderRadius: 3 },
   illustration: {
-    minHeight: 158,
+    minHeight: 142,
     borderWidth: 1,
     borderRadius: 19,
     paddingHorizontal: 17,
-    paddingVertical: 15,
+    paddingVertical: 14,
     justifyContent: "space-between",
     overflow: "hidden",
   },
@@ -365,36 +339,44 @@ const styles = StyleSheet.create({
   visualRule: { height: 1, flex: 1, marginLeft: 3 },
   visualTitle: {
     maxWidth: 310,
-    fontSize: 23,
-    lineHeight: 30,
+    fontSize: 22,
+    lineHeight: 28,
     fontFamily: "Inter_600SemiBold",
-    letterSpacing: -0.55,
+    letterSpacing: -0.45,
   },
   visualBottom: { flexDirection: "row", alignItems: "center", gap: 8 },
   visualAccent: { width: 16, height: 2, borderRadius: 2 },
-  visualCaption: { fontSize: 12, fontFamily: "Inter_400Regular", flex: 1 },
-  commentMark: {
-    width: 28,
-    height: 28,
-    borderRadius: 10,
-    borderWidth: 1,
+  visualCaption: { fontSize: 12, lineHeight: 17, fontFamily: "Inter_400Regular", flex: 1 },
+  copyBlock: { paddingTop: 17, paddingBottom: 8 },
+  stepLabel: { fontSize: 10, fontFamily: "Inter_700Bold", letterSpacing: 1.5, marginBottom: 7 },
+  title: { fontSize: 23, lineHeight: 29, fontFamily: "Inter_700Bold", letterSpacing: -0.55 },
+  body: { fontSize: 14, lineHeight: 21, fontFamily: "Inter_400Regular", marginTop: 7 },
+  footer: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+    paddingTop: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  backButton: {
+    minHeight: 48,
+    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
+    gap: 2,
+    paddingHorizontal: 5,
+    borderRadius: 14,
   },
-  copyBlock: { paddingTop: 20, paddingBottom: 19 },
-  stepLabel: { fontSize: 10, fontFamily: "Inter_700Bold", letterSpacing: 1.5, marginBottom: 8 },
-  title: { fontSize: 24, lineHeight: 31, fontFamily: "Inter_700Bold", letterSpacing: -0.65 },
-  body: { fontSize: 14, lineHeight: 21, fontFamily: "Inter_400Regular", marginTop: 8 },
-  footer: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
-  dots: { flexDirection: "row", alignItems: "center", gap: 6, paddingLeft: 2 },
-  dot: { height: 6, borderRadius: 4 },
+  backButtonText: { fontSize: 13, fontFamily: "Inter_500Medium" },
+  backSpacer: { width: 56, minHeight: 48 },
   primaryButton: {
     minHeight: 48,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 9,
-    paddingHorizontal: 18,
+    gap: 8,
+    paddingHorizontal: 15,
     borderRadius: 15,
   },
   primaryButtonText: { fontSize: 14, fontFamily: "Inter_600SemiBold" },

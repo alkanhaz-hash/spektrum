@@ -1,0 +1,162 @@
+{
+  "tr": {
+    "skip": "Turu geç",
+    "back": "Geri",
+    "continue": "Devam et",
+    "finish": "Keşfetmeye başla",
+    "steps": [
+      {
+        "title": "SPEKTRUM'a hoş geldin.",
+        "body": "Ana sayfada öne çıkan kitapları, yeni eklenenleri ve takip ettiğin kişilerin 24 saatlik durumlarını gör.",
+        "visualLabel": "ANA SAYFA",
+        "visualTitle": "Hikâyeler ve yazarlar burada.",
+        "visualCaption": "Trendler, yeniler ve kısa durumlar.",
+        "icon": "home"
+      },
+      {
+        "title": "Yeni favorini bul.",
+        "body": "Tür ve yayın dili seç; hikâye, yazar veya etiket ara. Haftalık sıralamayı ve oylamayı keşfet.",
+        "visualLabel": "KEŞFET",
+        "visualTitle": "Aradığın dünyaya ulaş.",
+        "visualCaption": "Arama, türler, diller ve haftalık liste.",
+        "icon": "compass"
+      },
+      {
+        "title": "Okurken iz bırak.",
+        "body": "Bölümler arasında ilerle, hikâyeyi beğen ve istediğin paragrafın altında yorum yap.",
+        "visualLabel": "OKUMA",
+        "visualTitle": "Her bölüm sohbete açılır.",
+        "visualCaption": "Bölümleri oku, yorum yap, beğen.",
+        "icon": "book-open"
+      },
+      {
+        "title": "İstersen hikâyeyi dinle.",
+        "body": "Ses kaydı bulunan bölümlerde oynatıcıyı kullan; desteklenen cihazlarda uygulama arka plandayken dinlemeye devam et.",
+        "visualLabel": "SESLİ BÖLÜM",
+        "visualTitle": "Okumaya ara ver, dinlemeyi sürdür.",
+        "visualCaption": "Ses yalnızca kayıt bulunan bölümlerde görünür.",
+        "icon": "headphones"
+      },
+      {
+        "title": "Yazarları ve topluluğu keşfet.",
+        "body": "Profilleri ve kitapları incele, yazarları takip et, profilini ve biyografini düzenle, kendi kitaplarını gör.",
+        "visualLabel": "PROFİLLER",
+        "visualTitle": "Yeni yazarlarla tanış.",
+        "visualCaption": "Takip et, kitapları keşfet, profilini paylaş.",
+        "icon": "users"
+      },
+      {
+        "title": "Sohbet et, anonim soru al.",
+        "body": "Yazarlarla özel mesajlaş. Soru bağlantını paylaş, gelen anonim soruları uygulamadaki soru-cevap alanında yanıtla.",
+        "visualLabel": "MESAJLAR & SORU-CEVAP",
+        "visualTitle": "Toplulukla kendi hızında buluş.",
+        "visualCaption": "Mesajlar ve soru-cevap ayrı akışlarda.",
+        "icon": "message-circle"
+      },
+      {
+        "title": "Önemli gelişmeleri kaçırma.",
+        "body": "Yorum, takip, mesaj, soru-cevap ve yeni bölüm bildirimlerini gör; push bildirim tercihlerini ayarla.",
+        "visualLabel": "BİLDİRİMLER",
+        "visualTitle": "Sana uyan bildirimleri seç.",
+        "visualCaption": "Bildirim türlerini ayarlardan yönet.",
+        "icon": "bell"
+      },
+      {
+        "title": "Kendi kitabını yaz ve yayımla.",
+        "body": "Türkçe veya İngilizce hikâye oluştur, kapak ekle, bölümlerini taslakta düzenle ve incelemeye gönder.",
+        "visualLabel": "YAZI MASASI",
+        "visualTitle": "İlk satır senden.",
+        "visualCaption": "Hikâye oluştur, bölüm ekle ve düzenle.",
+        "icon": "edit-2"
+      },
+      {
+        "title": "Var olan kitabını da taşı.",
+        "body": "TXT veya DOCX dosyası seç ya da metnini yapıştır; içe aktarılan bölümleri gözden geçirip taslak olarak kaydet.",
+        "visualLabel": "KİTAP AKTARIMI",
+        "visualTitle": "Yazdıklarını yanında getir.",
+        "visualCaption": "Aktarım önce düzenlenebilir taslak oluşturur.",
+        "icon": "upload"
+      }
+    ]
+  },
+  "en": {
+    "skip": "Skip tour",
+    "back": "Back",
+    "continue": "Continue",
+    "finish": "Start exploring",
+    "steps": [
+      {
+        "title": "Welcome to SPEKTRUM.",
+        "body": "Home brings together featured stories, new releases, and the 24-hour updates shared by people you follow.",
+        "visualLabel": "HOME",
+        "visualTitle": "Stories and writers start here.",
+        "visualCaption": "Trending books, new releases, and updates.",
+        "icon": "home"
+      },
+      {
+        "title": "Find your next favorite.",
+        "body": "Choose a genre or story language, then search for stories, writers, or tags. Explore the weekly rankings and vote.",
+        "visualLabel": "DISCOVER",
+        "visualTitle": "Find the world you want to enter.",
+        "visualCaption": "Search, genres, languages, and weekly rankings.",
+        "icon": "compass"
+      },
+      {
+        "title": "Leave a mark as you read.",
+        "body": "Move between chapters, like a story, and comment beneath the paragraph that stays with you.",
+        "visualLabel": "READING",
+        "visualTitle": "Every chapter can start a conversation.",
+        "visualCaption": "Read chapters, comment, and like stories.",
+        "icon": "book-open"
+      },
+      {
+        "title": "Listen when audio is available.",
+        "body": "Use the player on chapters with an audio recording. On supported devices, listening can continue in the background.",
+        "visualLabel": "CHAPTER AUDIO",
+        "visualTitle": "Pause reading, keep listening.",
+        "visualCaption": "Audio appears only on recorded chapters.",
+        "icon": "headphones"
+      },
+      {
+        "title": "Meet writers and readers.",
+        "body": "Explore profiles and books, follow writers, share your profile, edit your bio, and view your own stories.",
+        "visualLabel": "PROFILES",
+        "visualTitle": "Find your people in the community.",
+        "visualCaption": "Follow writers, explore books, share your profile.",
+        "icon": "users"
+      },
+      {
+        "title": "Chat and receive anonymous questions.",
+        "body": "Message writers privately. Share your question link and answer incoming anonymous questions in the Q&A area.",
+        "visualLabel": "MESSAGES & Q&A",
+        "visualTitle": "Connect in the way that suits you.",
+        "visualCaption": "Private chats and Q&A have separate spaces.",
+        "icon": "message-circle"
+      },
+      {
+        "title": "Keep up with what matters.",
+        "body": "See updates about comments, follows, messages, Q&A, and new chapters; choose your push notification preferences.",
+        "visualLabel": "NOTIFICATIONS",
+        "visualTitle": "Choose the updates you want.",
+        "visualCaption": "Manage notification types in settings.",
+        "icon": "bell"
+      },
+      {
+        "title": "Write and publish your own book.",
+        "body": "Create a Turkish or English story, add a cover, edit chapter drafts, and submit chapters for review.",
+        "visualLabel": "WRITING DESK",
+        "visualTitle": "The first line is yours.",
+        "visualCaption": "Create a story, add chapters, and edit.",
+        "icon": "edit-2"
+      },
+      {
+        "title": "Bring an existing book with you.",
+        "body": "Choose a TXT or DOCX file, or paste your text. Review the imported chapters and save them as drafts.",
+        "visualLabel": "BOOK IMPORT",
+        "visualTitle": "Bring your writing along.",
+        "visualCaption": "Imports create editable drafts first.",
+        "icon": "upload"
+      }
+    ]
+  }
+}
