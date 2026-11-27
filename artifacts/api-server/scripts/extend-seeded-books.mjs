@@ -8,6 +8,7 @@
 import { initializeApp, cert, deleteApp } from "firebase-admin/app";
 import { FieldValue, getFirestore } from "firebase-admin/firestore";
 import { getAuth } from "firebase-admin/auth";
+import { pathToFileURL } from "node:url";
 import {
   EXPECTED_BOOKS,
   EXTENSION_ID,
@@ -21,7 +22,7 @@ const PROJECT = "spektrum-5c7cc";
 const REVISION_ID = "spektrum-genre-separated-library";
 const RECEIPT_PATH = `privateSeedRuns/${EXTENSION_ID}`;
 
-function checkArgs(args) {
+export function checkArgs(args) {
   const modes = args.filter(arg => ["--check", "--verify", "--apply"].includes(arg));
   if (modes.length > 1 || args.some(arg =>
     !["--check", "--verify", "--apply", "--confirm-author-consent", `--confirm-project=${PROJECT}`].includes(arg))) {
@@ -41,7 +42,7 @@ function sameArray(a, b) {
   return Array.isArray(a) && a.length === b.length && a.every((value, index) => value === b[index]);
 }
 
-function assertReceipt(receipt, seedId) {
+export function assertReceipt(receipt, seedId) {
   const data = receipt?.data?.();
   if (!receipt?.exists || data.status !== "complete" || data.authorConsentConfirmed !== true ||
       !Array.isArray(data.assignments) || data.assignments.length !== 10) {
@@ -55,7 +56,7 @@ function assertReceipt(receipt, seedId) {
   return data;
 }
 
-function assertBookIdentity(book, seedId, assignment, story) {
+export function assertBookIdentity(book, seedId, assignment, story) {
   if (!story || story.authorId !== assignment.authorId || story.seedCollection !== seedId ||
       story.status !== "published" || !Number.isSafeInteger(story.chapterCount)) {
     throw new Error(`${book.storyId}: seed makbuzundaki kitap/yazar kimliği doğrulanamadı.`);
@@ -68,7 +69,7 @@ function assertBookIdentity(book, seedId, assignment, story) {
   }
 }
 
-function assertExistingChapters(book, snapshots) {
+export function assertExistingChapters(book, snapshots) {
   if (snapshots.length !== book.base.chapterCount ||
       snapshots.some((snapshot, index) => !snapshot?.exists)) {
     throw new Error(`${book.storyId}: mevcut bölümlerin tamamı okunamadı.`);
@@ -157,9 +158,10 @@ async function readSeedState(db, books, auth) {
     if (!byAuthor.get(assignment.authorId)?.exists) {
       throw new Error(`${book.storyId}: atanan yazar hesabı bulunamadı.`);
     }
-    const oldRefs = Array.from({ length: book.base.chapterCount }, (_, chapterIndex) =>
-      db.doc(`chapters/${book.storyId}_chapter_${chapterIndex + 1}`));
-    const oldSnapshots = await db.getAll(...oldRefs);
+    // Query the full story inventory, not only deterministic seed IDs: a user
+    // may have added an extra chapter with an auto-generated document ID.
+    const oldInventory = await db.collection("chapters").where("storyId", "==", book.storyId).get();
+    const oldSnapshots = [...oldInventory.docs].sort((a, b) => a.data().order - b.data().order);
     const chapters = assertExistingChapters(book, oldSnapshots);
     chaptersByBook.set(book.storyId, chapters);
   }
@@ -199,14 +201,14 @@ async function verifyWritten(db, books, digest) {
     const writtenAssignment = savedAssignments.get(book.storyId);
     if (!storySnapshot.exists || !assignment || !writtenAssignment ||
         story.authorId !== assignment.authorId || story.seedCollection !== book.seedId ||
-        story.title !== book.base.title ||
+        story.title !== book.base.title || story.status !== "published" ||
         writtenAssignment.authorId !== assignment.authorId ||
         writtenAssignment.seedId !== book.seedId ||
         writtenAssignment.titleAtWrite !== book.base.title ||
         writtenAssignment.chapterCountBefore !== book.base.chapterCount ||
         writtenAssignment.firstNewOrder !== book.base.chapterCount + 1 ||
         writtenAssignment.lastNewOrder !== book.base.chapterCount + 10 ||
-        story.chapterCount < book.base.chapterCount + 10) {
+        !Number.isSafeInteger(story.chapterCount) || story.chapterCount < book.base.chapterCount + 10) {
       throw new Error(`${book.storyId}: kitap/yazar makbuzu veya bölüm sayacı yazım sonrası uyuşmuyor.`);
     }
     const oldSnapshots = saved.slice(cursor, cursor += book.base.chapterCount);
@@ -215,7 +217,7 @@ async function verifyWritten(db, books, digest) {
     for (const expected of newChapters) {
       const snapshot = saved[cursor++];
       const saved = snapshot.data();
-      if (snapshot.id !== expected.id || saved.storyId !== book.storyId ||
+      if (!snapshot.exists || snapshot.id !== expected.id || saved.storyId !== book.storyId ||
           saved.order !== expected.order || saved.title !== expected.title ||
           saved.content !== expected.content || saved.wordCount !== expected.wordCount ||
           saved.status !== "published" || saved.isPaid !== false || saved.price !== 0) {
@@ -242,9 +244,6 @@ async function applyExtension(db, books, digest) {
   }
   const storyRefs = books.map(book => db.doc(`stories/${book.storyId}`));
   const userRefs = [...allAuthors].map(id => db.doc(`users/${id}`));
-  const oldChapterRefs = books.flatMap(book =>
-    Array.from({ length: book.base.chapterCount }, (_, index) =>
-      db.doc(`chapters/${book.storyId}_chapter_${index + 1}`)));
   const newChapterRefs = books.flatMap(book =>
     buildNewChapters(book, book.base.chapterCount + 1).map(chapter => db.doc(`chapters/${chapter.id}`)));
   const revisionRef = db.doc(`privateSeedRuns/${REVISION_ID}`);
@@ -259,19 +258,20 @@ async function applyExtension(db, books, digest) {
       return;
     }
     const snapshots = await transaction.getAll(
-      ...seedRefs, revisionRef, ...storyRefs, ...oldChapterRefs, ...newChapterRefs, ...userRefs,
+      ...seedRefs, revisionRef, ...storyRefs, ...newChapterRefs, ...userRefs,
     );
+    const oldInventories = await Promise.all(books.map(book =>
+      transaction.get(db.collection("chapters").where("storyId", "==", book.storyId))));
     let offset = 0;
     const seedSnapshots = snapshots.slice(offset, offset += seedRefs.length);
     const seedData = new Map(seedIds.map((id, index) => [id, assertReceipt(seedSnapshots[index], id)]));
     const revision = snapshots[offset++];
     if (!revision.exists || revision.data().status !== "complete" ||
         revision.data().sourceDigest !== seedData.get(seedIds[1]).contentDigest ||
-        revision.data().backup?.length !== 70) {
+        !Array.isArray(revision.data().backup) || revision.data().backup.length !== 70) {
       throw new Error("Tür güncelleme makbuzu işlem sırasında değişti.");
     }
     const currentStories = snapshots.slice(offset, offset += storyRefs.length);
-    const currentOldChapters = snapshots.slice(offset, offset += oldChapterRefs.length);
     const currentNewChapters = snapshots.slice(offset, offset += newChapterRefs.length);
     const currentUsers = snapshots.slice(offset, offset + userRefs.length);
     if (currentNewChapters.some(snapshot => snapshot.exists)) {
@@ -282,19 +282,18 @@ async function applyExtension(db, books, digest) {
       throw new Error("İzinli yazar hesabı işlem sırasında değişti.");
     }
 
-    let oldOffset = 0;
-    const authorIdsBySeed = new Map(seedIds.map(id => [
-      id, new Set(seedData.get(id).assignments.map(item => item.authorId)),
-    ]));
     for (const [index, book] of books.entries()) {
       const assignment = assignmentMap.get(book.storyId);
-      if (!assignment || !authorIdsBySeed.get(book.seedId)?.has(assignment.authorId)) {
+      const currentAssignment = seedData.get(book.seedId)?.assignments
+        .find(item => item.storyId === book.storyId);
+      if (!assignment || !currentAssignment || assignment.authorId !== currentAssignment.authorId ||
+          assignment.seedId !== book.seedId) {
         throw new Error(`${book.storyId}: seed yazarı işlem sırasında değişti.`);
       }
       const storySnapshot = currentStories[index];
       if (!storySnapshot.exists) throw new Error(`${book.storyId}: kitap işlem sırasında silindi.`);
       assertBookIdentity(book, book.seedId, assignment, storySnapshot.data());
-      const oldSnapshots = currentOldChapters.slice(oldOffset, oldOffset += book.base.chapterCount);
+      const oldSnapshots = [...oldInventories[index].docs].sort((a, b) => a.data().order - b.data().order);
       assertExistingChapters(book, oldSnapshots);
     }
 
@@ -396,9 +395,11 @@ async function main() {
   }
 }
 
-main().catch(error => {
-  console.error(error?.code
-    ? `Firebase işlemi başarısız (${String(error.code)}); gizli ayrıntılar gösterilmedi.`
-    : error.message);
-  process.exitCode = 1;
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch(error => {
+    console.error(error?.code
+      ? `Firebase işlemi başarısız (${String(error.code)}); gizli ayrıntılar gösterilmedi.`
+      : error.message);
+    process.exitCode = 1;
+  });
+}

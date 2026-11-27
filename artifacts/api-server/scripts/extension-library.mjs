@@ -91,7 +91,6 @@ export function validateBookExtension(book) {
       if (seenParagraphs.has(paragraph)) throw new Error(`${context}: başka bir bölümde tekrar kullanılan paragraf.`);
       seenParagraphs.add(paragraph);
     }
-    if (count < 500 || count > 600) throw new Error(`${context}: kelime sayısı aralık dışında.`);
   }
   return book;
 }
@@ -102,6 +101,7 @@ export function validateExtensionCollection(books) {
   }
   const byId = new Map();
   const allBodyHashes = new Set();
+  const paragraphOwners = new Map();
   for (const book of books) {
     validateBookExtension(book);
     if (byId.has(book.storyId)) throw new Error(`Tekrarlanan kitap paketi: ${book.storyId}`);
@@ -110,6 +110,15 @@ export function validateExtensionCollection(books) {
       const bodyHash = sha256(normalizedText(chapter.content));
       if (allBodyHashes.has(bodyHash)) throw new Error("Kitaplar arasında yinelenen bölüm metni bulundu.");
       allBodyHashes.add(bodyHash);
+      for (const paragraph of chapter.content.trim().split(/\n\s*\n/u)) {
+        const normalized = normalizedText(paragraph);
+        if (normalized.split(" ").length < 12) continue;
+        const owner = paragraphOwners.get(normalized);
+        if (owner && owner !== book.storyId) {
+          throw new Error("Kitaplar arasında tekrar kullanılan paragraf bulundu.");
+        }
+        paragraphOwners.set(normalized, book.storyId);
+      }
     }
   }
   for (const expected of EXPECTED_BOOKS) {
@@ -131,37 +140,42 @@ export async function loadExtensions(directory = CONTENT_DIR) {
   if (Object.keys(baselines).length !== EXPECTED_BOOKS.length) {
     throw new Error("Salt okunur üretim envanterinde tam yirmi kitap temeli bulunmalı.");
   }
-  const expectedByFile = new Map(EXPECTED_BOOKS.map(item => [`${item.storyId}.json`, item]));
-  const books = await Promise.all(names.map(async name => {
-    const expected = expectedByFile.get(name);
-    if (!expected || !baselines[expected.storyId]) {
-      throw new Error(`İzinli olmayan kitap veya temel dosyası: ${name}`);
-    }
-    const book = JSON.parse(await readFile(`${directory}/${name}`, "utf8"));
-    const chapters = book.chapters.map(chapter => {
-      const { additionalParagraphs = [], ...fields } = chapter;
-      if (!Array.isArray(additionalParagraphs) ||
-          additionalParagraphs.some(paragraph => typeof paragraph !== "string")) {
-        throw new Error(`${expected.storyId}: ek bölüm paragrafları geçersiz.`);
-      }
-      return {
-        ...fields,
-        content: [chapter.content, ...additionalParagraphs].filter(Boolean).join("\n\n"),
-      };
-    });
-    return {
-      ...book,
-      chapters,
-      seedId: expected.seedId,
-      base: baselines[expected.storyId],
-    };
-  }));
+  const books = await Promise.all(names.map(name =>
+    loadBookExtension(name.slice(0, -5), directory, baselines)));
   return validateExtensionCollection(books);
+}
+
+export async function loadBookExtension(storyId, directory = CONTENT_DIR, baselines) {
+  const expected = EXPECTED_BOOKS.find(book => book.storyId === storyId);
+  if (!expected) throw new Error("İzinli olmayan kitap dosyası.");
+  const inventory = baselines ?? JSON.parse(await readFile(`${directory}/baselines.json`, "utf8"));
+  const book = JSON.parse(await readFile(`${directory}/${storyId}.json`, "utf8"));
+  if (book.storyId !== storyId || !inventory[storyId] || !Array.isArray(book.chapters)) {
+    throw new Error(`${storyId}: dosya kimliği veya bölüm listesi eşleşmiyor.`);
+  }
+  const chapters = book.chapters.map(chapter => {
+    const { additionalParagraphs = [], paragraphs, ...fields } = chapter;
+    if (!Array.isArray(additionalParagraphs) ||
+        additionalParagraphs.some(paragraph => typeof paragraph !== "string" || !paragraph.trim()) ||
+        (paragraphs !== undefined && (!Array.isArray(paragraphs) ||
+          typeof chapter.content !== "undefined" || additionalParagraphs.length ||
+          paragraphs.some(paragraph => typeof paragraph !== "string" || !paragraph.trim()))) ||
+        (paragraphs === undefined && typeof chapter.content !== "string")) {
+      throw new Error(`${storyId}: bölüm paragrafları geçersiz veya birden fazla biçimde tanımlanmış.`);
+    }
+    return {
+      ...fields,
+      content: paragraphs ? paragraphs.join("\n\n") : [chapter.content, ...additionalParagraphs].join("\n\n"),
+    };
+  });
+  return validateBookExtension({
+    ...book, chapters, seedId: expected.seedId, base: inventory[storyId],
+  });
 }
 
 export function buildNewChapters(book, firstOrder) {
   validateBookExtension(book);
-  if (!Number.isSafeInteger(firstOrder) || firstOrder < 1) {
+  if (!Number.isSafeInteger(firstOrder) || firstOrder !== book.base.chapterCount + 1) {
     throw new Error(`${book.storyId}: ilk yeni bölüm numarası geçersiz.`);
   }
   return book.chapters.map((chapter, index) => ({

@@ -2,3 +2,4 @@
 - [Mevcut Play uygulamasına gönderim](existing-play-submit.md) — EAS submit, build profilinin ortam seçimlerini otomatik devralmaz.
 - [Android fotoğraf erişimi](android-photo-access.md) — Play üretim kontrolü geniş galeri izinlerini engelledi; tekil görsel seçimi sistem seçicisiyle kalmalı.
 - [Android yayın kısıtları](android-release-constraints.md) — bildirim/ses açılış bileşenlerini dar tut; optimizasyonda Expo/JNI açılış sözleşmelerini koru.
+- [SPEKTRUM içerik yetkisi](seed-content-scope.md) — yalnızca eski izinli seed yazarları adına içerik üret; bağımsız yeni kullanıcıların kitaplarına dokunma.

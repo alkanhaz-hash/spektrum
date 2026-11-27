@@ -1,8 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readdir } from "node:fs/promises";
 import {
+  CONTENT_DIR,
   EXPECTED_BOOKS,
   buildNewChapters,
+  loadBookExtension,
   loadExtensions,
   sha256,
   validateBookExtension,
@@ -41,11 +44,17 @@ function sampleBook({ storyId = EXPECTED_BOOKS[0].storyId, seedId = EXPECTED_BOO
   };
 }
 
-test("validates exactly twenty authorized story identities and ten long chapters apiece", async () => {
-  const books = await loadExtensions();
-  assert.equal(books.length, 20);
-  assert.equal(new Set(books.map(book => book.storyId)).size, 20);
-  assert.equal(books.reduce((total, book) => total + book.chapters.length, 0), 200);
+test("validates every prepared draft without allowing incomplete libraries to publish", async () => {
+  const files = (await readdir(CONTENT_DIR)).filter(name => name.endsWith(".json") && name !== "baselines.json");
+  assert.ok(files.length > 0);
+  const books = await Promise.all(files.map(name => loadBookExtension(name.slice(0, -5))));
+  assert.equal(new Set(books.map(book => book.storyId)).size, books.length);
+  if (books.length !== EXPECTED_BOOKS.length) {
+    await assert.rejects(loadExtensions(), /tam 20 kitap paketi/u);
+  } else {
+    assert.equal((await loadExtensions()).length, 20);
+    assert.equal(books.reduce((total, book) => total + book.chapters.length, 0), 200);
+  }
   for (const book of books) {
     assert.equal(book.chapters.length, 10);
     for (const chapter of book.chapters) {
@@ -56,12 +65,13 @@ test("validates exactly twenty authorized story identities and ten long chapters
 
 test("chapter records start at the verified current end and remain free", () => {
   const book = sampleBook();
-  const records = buildNewChapters(book, 9);
+  const records = buildNewChapters(book, 7);
   assert.equal(records.length, 10);
-  assert.equal(records[0].order, 9);
-  assert.equal(records[9].order, 18);
-  assert.equal(records[0].id, `${book.storyId}_chapter_9`);
+  assert.equal(records[0].order, 7);
+  assert.equal(records[9].order, 16);
+  assert.equal(records[0].id, `${book.storyId}_chapter_7`);
   assert.ok(records.every(record => record.status === "published" && record.isPaid === false && record.price === 0));
+  assert.throws(() => buildNewChapters(book, 9), /ilk yeni bölüm numarası/u);
 });
 
 test("rejects short chapters, duplicate chapter text, and books outside the authorized seed set", () => {
@@ -83,4 +93,13 @@ test("collection refuses missing books and duplicate assignments", () => {
   assert.throws(() => validateExtensionCollection(books.slice(1)), /Tam 20/u);
   books[1].storyId = books[0].storyId;
   assert.throws(() => validateExtensionCollection(books), /izinli seed|Tekrarlanan kitap/u);
+});
+
+test("rejects a reused paragraph even when the rest of two books differs", () => {
+  const books = EXPECTED_BOOKS.map(({ storyId, seedId }) => sampleBook({ storyId, seedId }));
+  const sourceParagraph = books[0].chapters[0].content.split("\n\n")[0];
+  const targetParagraphs = books[1].chapters[0].content.split("\n\n");
+  targetParagraphs[0] = sourceParagraph;
+  books[1].chapters[0].content = targetParagraphs.join("\n\n");
+  assert.throws(() => validateExtensionCollection(books), /Kitaplar arasında tekrar kullanılan paragraf/u);
 });
