@@ -86,7 +86,7 @@ export interface Message {
 
 export const GENRES = [
   "Roman", "Fantazi", "Bilim Kurgu", "Romantik", "Gerilim",
-  "Korku", "Gizem", "Macera", "Tarihî", "Dram", "Komedi", "Polisiye", "Spor",
+  "Korku", "Gizem", "Macera", "Tarihî", "Dram", "Komedi", "Polisiye", "Spor", "Fantastik", "Gençlik",
 ];
 
 // ─── Hikayeler ────────────────────────────────────────────────────────────────

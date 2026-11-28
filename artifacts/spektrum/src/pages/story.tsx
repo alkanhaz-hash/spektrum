@@ -32,6 +32,8 @@ export default function StoryPage() {
   const { toast } = useToast();
   const [story, setStory] = useState<Story | null>(null);
   const [chapters, setChapters] = useState<Chapter[]>([]);
+  const [chaptersLoading, setChaptersLoading] = useState(true);
+  const [chaptersError, setChaptersError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   // undefined = henüz yüklenmedi, true/false = yüklendi
@@ -45,9 +47,19 @@ export default function StoryPage() {
   const readIncrementedRef = useRef(false);
   const claimLikePress = useRef(createReactionPressGate());
 
+  const loadChapters = async (storyId: string) => {
+    setChaptersLoading(true);
+    setChaptersError(false);
+    try { setChapters(await getChaptersByStory(storyId, true)); }
+    catch { setChaptersError(true); }
+    finally { setChaptersLoading(false); }
+  };
+
   useEffect(() => {
     if (!id) return;
     setLoadError(false);
+    setChapters([]);
+    void loadChapters(id);
     // Önce hikayeyi yükle — hikaye yüklenemezse sayfayı tamamen hata göster.
     // Bölümler, beğeni ve yer imi ayrıca yükleniyor; bunlar başarısız olsa da
     // hikaye sayfası yine de gösterilir.
@@ -70,10 +82,7 @@ export default function StoryPage() {
             .then(() => setStory(prev => prev ? { ...prev, readCount: prev.readCount + 1 } : prev))
             .catch(() => {});
         }
-        // İkincil veriler — hataları yutuyoruz, sayfa çökmez
-        getChaptersByStory(id, true)
-          .then(ch => setChapters(ch))
-          .catch(() => {});
+        // Reactions and bookmarks must not prevent the independent chapter load.
         if (user) {
           hasUserLikedStory(id, user.uid)
             .then(v => setLiked(v))
@@ -310,9 +319,16 @@ export default function StoryPage() {
 
         {/* Bölümler */}
         <div>
-          <h2 className="font-semibold text-base mb-4" data-testid="tab-chapters">{t("Bölümler")} ({chapters.length})</h2>
+          <h2 className="font-semibold text-base mb-4" data-testid="tab-chapters">{t("Bölümler")}{!chaptersLoading && !chaptersError && ` (${chapters.length})`}</h2>
           <div className="space-y-2">
-            {chapters.length === 0 && <p className="text-muted-foreground py-8 text-center">{t("Henüz yayınlanmış bölüm yok.")}</p>}
+            {chaptersLoading && <p role="status" className="text-muted-foreground py-8 text-center">{locale === "en" ? "Loading chapters…" : "Bölümler yükleniyor…"}</p>}
+            {chaptersError && <div role="alert" className="py-8 text-center">
+              <p>{locale === "en" ? "Chapters could not be loaded." : "Bölümler yüklenemedi."}</p>
+              <button type="button" className="mt-2 text-primary underline" onClick={() => id && void loadChapters(id)}>
+                {t("Tekrar dene")}
+              </button>
+            </div>}
+            {!chaptersLoading && !chaptersError && chapters.length === 0 && <p className="text-muted-foreground py-8 text-center">{t("Henüz yayınlanmış bölüm yok.")}</p>}
             {chapters.map((ch, i) => (
               <motion.div key={ch.id} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.04 }}>
                 <Link href={`/read/${story.id}/${ch.id}`}>

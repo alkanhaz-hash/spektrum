@@ -23,7 +23,7 @@ const COVER_DIR = resolve("generated-artifacts/english-book-covers");
 const GENRE_MAP = {
   Mystery: "Gizem", "Science Fiction": "Bilim Kurgu", Contemporary: "Dram",
   Fantasy: "Fantastik", Adventure: "Macera", Comedy: "Komedi",
-  Romance: "Romantik", "Young Adult": "Spor", Drama: "Dram",
+  Romance: "Romantik", "Young Adult": "Gençlik", Drama: "Dram",
 };
 const PALETTES = [
   ["#102e3a", "#edc788"], ["#142d29", "#a9d2ac"], ["#283548", "#d8b6a3"],
@@ -39,7 +39,7 @@ const requireCondition = (condition, message) => { if (!condition) throw new Err
 export function checkArgs(args) {
   const modes = args.filter(arg => ["--check", "--verify", "--apply"].includes(arg));
   requireCondition(modes.length <= 1 && args.every(arg =>
-    ["--check", "--verify", "--apply", "--confirm-author-consent", `--confirm-project=${PROJECT}`].includes(arg)),
+    ["--check", "--verify", "--apply", "--embedded-covers", "--confirm-author-consent", `--confirm-project=${PROJECT}`].includes(arg)),
   "Invalid publication arguments.");
   if (modes[0] === "--apply") requireCondition(args.includes("--confirm-author-consent") &&
     args.includes(`--confirm-project=${PROJECT}`), "Explicit project and author consent are required.");
@@ -102,7 +102,7 @@ export function makeRecords(book, author, cover) {
       authorId: author.uid, authorName: author.displayName, authorAvatar: author.avatarUrl ?? "",
       title: book.title, summary: book.summary, genre: GENRE_MAP[book.genre],
       contentLanguage: "en", tags: ["english", book.genre.toLowerCase(), "short novel"],
-      coverUrl: cover.url, coverStoragePath: cover.path, chapterCount: 3,
+      coverUrl: cover.url, ...(cover.path ? { coverStoragePath: cover.path } : {}), chapterCount: 3,
       readCount: 0, likeCount: 0, commentCount: 0, status: "published",
       seedCollection: SEED_ID,
     },
@@ -196,6 +196,11 @@ async function ensureCover(bucket, book, authorId, cover) {
 }
 
 async function verifyCover(url, bytes) {
+  if (url.startsWith("data:image/webp;base64,")) {
+    requireCondition(Buffer.from(url.slice("data:image/webp;base64,".length), "base64").equals(bytes),
+      "Embedded cover failed verification.");
+    return;
+  }
   const response = await fetch(url, { signal: AbortSignal.timeout(20000) });
   requireCondition(response.ok && response.headers.get("content-type")?.includes("image/webp") &&
     Buffer.from(await response.arrayBuffer()).equals(bytes), "Public cover failed verification.");
@@ -239,7 +244,8 @@ export async function main(args = process.argv.slice(2)) {
   const mode = checkArgs(args);
   const books = await loadEnglishBooks();
   const covers = await prepareCovers(books);
-  const digest = sha(JSON.stringify({ books, coverHashes: covers.map(c => c.hash), genreMap: GENRE_MAP }));
+  const embeddedCovers = args.includes("--embedded-covers");
+  const digest = sha(JSON.stringify({ books, coverHashes: covers.map(c => c.hash), genreMap: GENRE_MAP, embeddedCovers }));
   console.log("Local content verified: 10 English books, 30 free chapters, 10 covers.");
   if (mode === "check") return;
   let account;
@@ -264,7 +270,9 @@ export async function main(args = process.argv.slice(2)) {
     if (mode !== "apply") { console.log("No live writes performed."); return; }
     const uploaded = [];
     for (const [i, book] of books.entries()) {
-      uploaded.push(await ensureCover(getStorage(app).bucket(), book, state.assignments[i].authorId, covers[i]));
+      uploaded.push(embeddedCovers
+        ? { path: "", url: `data:image/webp;base64,${covers[i].bytes.toString("base64")}` }
+        : await ensureCover(getStorage(app).bucket(), book, state.assignments[i].authorId, covers[i]));
     }
     await db.runTransaction(async tx => {
       const prior = await tx.get(receiptRef);
@@ -298,7 +306,8 @@ export async function main(args = process.argv.slice(2)) {
       }
       tx.create(receiptRef, {
         status: "complete", contentDigest: digest, authorConsentConfirmed: true,
-        contentOrigin: "ai-assisted-original", createdAt: FieldValue.serverTimestamp(), moderation,
+        contentOrigin: "ai-assisted-original", coverDelivery: embeddedCovers ? "embedded-webp" : "firebase-storage",
+        createdAt: FieldValue.serverTimestamp(), moderation,
         assignments: books.map((book, i) => ({
           storyId: book.id, sourceStoryId: book.authorSourceStoryId,
           authorId: state.assignments[i].authorId, authorName: profiles[i].data().displayName,
@@ -315,7 +324,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   main().catch(error => {
     // SDK/network errors can contain credentials or download URLs; never print them.
     console.error(error?.code ? `Firebase operation failed (${String(error.code)}).` :
-      error?.cause || error instanceof TypeError ? "Network or image operation failed; inspect safely before retrying." : error.message);
+      (error?.cause || error instanceof TypeError ? "Network or image operation failed; inspect safely before retrying." : error.message));
     process.exitCode = 1;
   });
 }

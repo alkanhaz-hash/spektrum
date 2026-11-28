@@ -1,0 +1,10 @@
+---
+name: Başlangıç kitaplarının kapak teslimi
+description: İngilizce seed kitaplarındaki gömülü WebP kapakların neden dış bağlantı kullanmadığı.
+---
+
+İngilizce başlangıç kitaplarının küçük WebP kapakları, dış depolama adresi yerine veri URL'si olarak teslim edilir. Bu kapakları yalnızca HTTP adresi olmadıkları için bozuk sayma.
+
+**Why:** Yayın sırasında mevcut Firebase Storage yazmaları `accountDisabled` hatasıyla reddedildi. Kullanıcının ücretsiz devam etme isteği doğrultusunda yeni ücretli servis açılmadan, web ve mobilde desteklenen küçük gömülü kapaklar seçildi.
+
+**How to apply:** Kapakları işlerken veri URL'lerini koru; bunlara Storage silme işlemi uygulama. Bu, küçük başlangıç kapaklarına özel bir istisnadır, genel kullanıcı yüklemelerini Firestore'a taşıma kararı değildir. Storage'a taşımadan önce erişimi doğrula ve kullanıcı kapsamını koru.

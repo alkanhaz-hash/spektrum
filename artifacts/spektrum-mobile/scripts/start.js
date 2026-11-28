@@ -1,6 +1,7 @@
 const http = require("http");
 const net = require("net");
 const { spawn } = require("child_process");
+const { proxyApiRequest } = require("./api-proxy.cjs");
 
 const PROXY_PORT = parseInt(process.env.PORT || "24811", 10);
 const METRO_PORT = PROXY_PORT + 1;
@@ -8,6 +9,7 @@ const METRO_PORT = PROXY_PORT + 1;
 let metroReady = false;
 
 function forwardRequest(req, res) {
+  if (proxyApiRequest(req, res)) return;
   // The shared browser route has a prefix, while Metro serves its bundles at root.
   // Move browser visitors to the dedicated Expo origin so bundle URLs stay valid.
   const basePath = (process.env.BASE_PATH || "/").replace(/\/+$/, "");

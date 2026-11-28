@@ -30,7 +30,12 @@ async function request<T>(path: string, authenticated = false, storyId?: string)
       headers, signal: controller.signal,
       ...(storyId === undefined ? {} : { body: JSON.stringify({ storyId }) }),
     });
-    const data = await response.json();
+    if (!response.headers.get("content-type")?.includes("application/json")) {
+      throw new Error("Oylama servisi geçerli yanıt vermedi. Lütfen daha sonra tekrar dene.");
+    }
+    const data = await response.json().catch(() => {
+      throw new Error("Oylama servisi geçerli yanıt vermedi. Lütfen daha sonra tekrar dene.");
+    });
     if (!response.ok) throw new Error(data.error ?? "Oylama servisine ulaşılamadı.");
     return data as T;
   } catch (error) {
