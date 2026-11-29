@@ -182,3 +182,17 @@ mtime_ms = 1795961498201
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:b4daaf7c-898e-4f14-b630-1fba06ded765/aeabe987-ecc4-40dc-8884-6c35de4385f3/3729e290-0d5f-4f24-8943-1c96f1efdf55"
 storage_version_token = "1795961516766996"
 content_type = "image/jpeg"
+
+[[outputs]]
+id = "bQnMjJYmMvPUglOHntu6k"
+uri = "file://generated-artifacts/android-release/spektrum-29.aab"
+type = "unspecified"
+title = "SPEKTRUM Android AAB — 2.0.8 (29)"
+description = "Doğrudan Google Play’deki mevcut SPEKTRUM uygulaması için hazırlanmış, imzası doğrulanmış Android App Bundle."
+logical_id = "fc7e3651-aadc-4af3-83c7-1100d13a30a2"
+content_hash = "sha256:1f23bf6837a8e357ed2d97fc2a2536d6791f980450810f25eee0c270d059acc4"
+size = 44229883
+mtime_ms = 1795986518941
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:b4daaf7c-898e-4f14-b630-1fba06ded765/fc7e3651-aadc-4af3-83c7-1100d13a30a2/c0bfb887-7a55-42cc-9a4b-a21c26eb6e6b"
+storage_version_token = "1795986754071058"
+content_type = "application/octet-stream"

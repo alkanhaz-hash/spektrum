@@ -5,3 +5,4 @@
 - [SPEKTRUM içerik yetkisi](seed-content-scope.md) — yalnızca eski izinli seed yazarları adına içerik üret; bağımsız yeni kullanıcıların kitaplarına dokunma.
 - [Önizleme görüntüsünün zamanlaması](preview-capture-timing.md) — kısa görüntü Firebase yüklenmesini erken yakalayabilir; kayıt erişimi ile gerçek ekran doğrulamasını ayır.
 - [Başlangıç kitabı kapakları](seed-cover-delivery.md) — izinli başlangıç kitaplarının küçük kapakları veri URL'si kullanır; kullanıcı yüklemelerine genelleme.
+- [Ücretsiz mobil yayın](free-launch-policy.md) — jeton ve sesli kitap özellikleri kullanıcı yeniden isteyene kadar gizli kalmalı; mevcut veriler silinmemeli.

@@ -26,7 +26,6 @@ import {
   Chapter,
 } from "@/lib/firestore-service";
 import { moderateText } from "@/lib/moderation-service";
-import { deleteField } from "firebase/firestore";
 
 type ModerationStatus = "idle" | "checking" | "approved" | "pending_review" | "rejected";
 
@@ -92,8 +91,8 @@ export default function ChapterEditorScreen() {
           content,
           status: "draft",
           isPaid: false,
-          price: deleteField(),
-        } as any);
+          price: 0,
+        });
         savedTextRef.current = { title, content };
         setAutoSaveLabel("saved");
         setTimeout(() => setAutoSaveLabel(null), 2500);
@@ -119,6 +118,7 @@ export default function ChapterEditorScreen() {
           order: nextOrder,
           status: "draft",
           isPaid: false,
+          price: 0,
         });
         router.replace({ pathname: "/chapter-editor/[storyId]", params: { storyId, chapterId: newId } });
       } else {
@@ -127,7 +127,7 @@ export default function ChapterEditorScreen() {
           content: content.trim(),
           status: "draft",
           isPaid: false,
-          price: deleteField(),
+          price: 0,
         };
         await updateChapter(chapterId, updateData);
         Alert.alert("Taslak kaydedildi");
@@ -179,6 +179,7 @@ export default function ChapterEditorScreen() {
           order: nextOrder,
           status: chapterStatus,
           isPaid: false,
+          price: 0,
         });
         if (
           (result.categories.length || result.reason) &&
@@ -198,7 +199,7 @@ export default function ChapterEditorScreen() {
           content: content.trim(),
           status: chapterStatus,
           isPaid: false,
-          price: deleteField(),
+          price: 0,
           ...(result.categories.length ? { moderationCategories: result.categories } : {}),
           ...(result.reason && chapterStatus === "rejected" ? { rejectionReason: result.reason } : {}),
         };
@@ -487,9 +488,5 @@ const styles = StyleSheet.create({
   banTitle: { fontSize: 17, fontFamily: "Inter_700Bold" },
   banReason: { fontSize: 13, fontFamily: "Inter_400Regular", textAlign: "center", lineHeight: 19 },
   paidSection: { borderRadius: 12, borderWidth: 1, padding: 14, marginTop: 12, gap: 10 },
-  paidToggleRow: { flexDirection: "row" as const, gap: 10 },
-  paidToggleBtn: { flex: 1, flexDirection: "row" as const, alignItems: "center" as const, justifyContent: "center" as const, gap: 6, paddingVertical: 10, borderRadius: 10, borderWidth: 1 },
-  paidToggleBtnText: { fontSize: 14 },
-  priceInfo: { flexDirection: "row" as const, alignItems: "center" as const, gap: 8, padding: 10, borderRadius: 10, borderWidth: 1 },
   priceInfoText: { fontSize: 12, fontFamily: "Inter_400Regular", flex: 1, lineHeight: 16 },
 });
