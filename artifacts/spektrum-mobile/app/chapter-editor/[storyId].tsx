@@ -26,7 +26,7 @@ import {
   Chapter,
 } from "@/lib/firestore-service";
 import { moderateText } from "@/lib/moderation-service";
-import ChapterAudioSection from "@/components/ChapterAudioSection";
+import { deleteField } from "firebase/firestore";
 
 type ModerationStatus = "idle" | "checking" | "approved" | "pending_review" | "rejected";
 
@@ -43,7 +43,6 @@ export default function ChapterEditorScreen() {
   const [moderationStatus, setModerationStatus] = useState<ModerationStatus>("idle");
   const [moderationReason, setModerationReason] = useState<string | null>(null);
   const [nextOrder, setNextOrder] = useState(1);
-  const [isPaid, setIsPaid] = useState(false);
   const [storyLanguage, setStoryLanguage] = useState<"tr" | "en">("tr");
   const [loadedChapterId, setLoadedChapterId] = useState<string | null>(null);
 
@@ -53,7 +52,6 @@ export default function ChapterEditorScreen() {
   const [autoSaveLabel, setAutoSaveLabel] = useState<"saved" | "saving" | null>(null);
 
   const wordCount = content.trim().split(/\s+/).filter(Boolean).length;
-  const chapterPrice = Math.max(1, Math.ceil(wordCount / 500));
 
   const load = useCallback(async () => {
     try {
@@ -74,7 +72,6 @@ export default function ChapterEditorScreen() {
         savedTextRef.current = { title: ch.title, content: ch.content };
         setTitle(ch.title);
         setContent(ch.content);
-        setIsPaid(ch.isPaid ?? false);
         setLoadedChapterId(ch.id);
       }
     } catch { /* sessiz */ }
@@ -90,7 +87,13 @@ export default function ChapterEditorScreen() {
       if (publishedRef.current) return;
       setAutoSaveLabel("saving");
       try {
-        await updateChapter(chapterId, { title, content, status: "draft" });
+        await updateChapter(chapterId, {
+          title,
+          content,
+          status: "draft",
+          isPaid: false,
+          price: deleteField(),
+        } as any);
         savedTextRef.current = { title, content };
         setAutoSaveLabel("saved");
         setTimeout(() => setAutoSaveLabel(null), 2500);
@@ -115,13 +118,17 @@ export default function ChapterEditorScreen() {
           content: content.trim(),
           order: nextOrder,
           status: "draft",
-          isPaid,
-          ...(isPaid ? { price: chapterPrice } : {}),
+          isPaid: false,
         });
         router.replace({ pathname: "/chapter-editor/[storyId]", params: { storyId, chapterId: newId } });
       } else {
-        const updateData: any = { title: title.trim(), content: content.trim(), status: "draft", isPaid };
-        if (isPaid) updateData.price = chapterPrice;
+        const updateData: any = {
+          title: title.trim(),
+          content: content.trim(),
+          status: "draft",
+          isPaid: false,
+          price: deleteField(),
+        };
         await updateChapter(chapterId, updateData);
         Alert.alert("Taslak kaydedildi");
       }
@@ -171,8 +178,7 @@ export default function ChapterEditorScreen() {
           content: content.trim(),
           order: nextOrder,
           status: chapterStatus,
-          isPaid,
-          ...(isPaid ? { price: chapterPrice } : {}),
+          isPaid: false,
         });
         if (
           (result.categories.length || result.reason) &&
@@ -191,11 +197,11 @@ export default function ChapterEditorScreen() {
           title: title.trim(),
           content: content.trim(),
           status: chapterStatus,
-          isPaid,
+          isPaid: false,
+          price: deleteField(),
           ...(result.categories.length ? { moderationCategories: result.categories } : {}),
           ...(result.reason && chapterStatus === "rejected" ? { rejectionReason: result.reason } : {}),
         };
-        if (isPaid) updateData2.price = chapterPrice;
         await updateChapter(chapterId, updateData2);
       }
 
@@ -356,38 +362,13 @@ export default function ChapterEditorScreen() {
               )}
             </View>
           )}
-          {/* Ücretli / Ücretsiz seçimi */}
           <View style={[styles.paidSection, { borderColor: colors.border }]}>
-            <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>Bölüm Erişim Türü</Text>
-            <View style={styles.paidToggleRow}>
-              <TouchableOpacity
-                style={[styles.paidToggleBtn, { borderColor: !isPaid ? colors.primary : colors.border, backgroundColor: !isPaid ? colors.primary + "18" : "transparent" }]}
-                onPress={() => setIsPaid(false)}
-              >
-                <Feather name="unlock" size={15} color={!isPaid ? colors.primary : colors.mutedForeground} />
-                <Text style={[styles.paidToggleBtnText, { color: !isPaid ? colors.primary : colors.mutedForeground, fontFamily: !isPaid ? "Inter_600SemiBold" : "Inter_400Regular" }]}>Ücretsiz</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.paidToggleBtn, { borderColor: isPaid ? "#f59e0b" : colors.border, backgroundColor: isPaid ? "#f59e0b18" : "transparent" }]}
-                onPress={() => setIsPaid(true)}
-              >
-                <Feather name="lock" size={15} color={isPaid ? "#f59e0b" : colors.mutedForeground} />
-                <Text style={[styles.paidToggleBtnText, { color: isPaid ? "#f59e0b" : colors.mutedForeground, fontFamily: isPaid ? "Inter_600SemiBold" : "Inter_400Regular" }]}>Ücretli</Text>
-              </TouchableOpacity>
-            </View>
-            {isPaid && (
-              <View style={[styles.priceInfo, { backgroundColor: "#f59e0b12", borderColor: "#f59e0b40" }]}>
-                <Feather name="zap" size={14} color="#f59e0b" />
-                <Text style={[styles.priceInfoText, { color: "#f59e0b" }]}>
-                  Bu bölüm için <Text style={{ fontFamily: "Inter_700Bold" }}>{chapterPrice} jeton</Text> gerekir{" "}
-                  <Text style={{ color: colors.mutedForeground }}>(her 500 kelime = 1 jeton)</Text>
-                </Text>
-              </View>
-            )}
+            <Text style={[styles.priceInfoText, { color: colors.mutedForeground }]}>
+              Tüm bölümler şu anda ücretsiz yayımlanır.
+            </Text>
           </View>
           {(!chapterId || loadedChapterId) && (
             <View style={{ marginTop: 12 }}>
-              <ChapterAudioSection chapterId={loadedChapterId ?? undefined} canManage={!!loadedChapterId} />
             </View>
           )}
         </ScrollView>

@@ -659,22 +659,6 @@ export default function ProfileScreen() {
             </TouchableOpacity>
             <TouchableOpacity
               style={[s.menuRow, { borderColor: colors.border }]}
-              onPress={() => router.push("/jetonlar")}
-            >
-              <View style={[s.menuIconWrap, { backgroundColor: colors.primary + "18" }]}>
-                <Text style={s.menuEmoji}>⚡</Text>
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={[s.menuLabel, { color: colors.foreground }]}>Jetonlarım</Text>
-                <Text style={[s.menuSub, { color: colors.mutedForeground }]}>
-                  Bakiye · Paketler · İşlem Geçmişi
-                </Text>
-              </View>
-              <Feather name="chevron-right" size={16} color={colors.mutedForeground} />
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[s.menuRow, { borderColor: colors.border }]}
               onPress={() => router.push("/durumlar")}
             >
               <View style={[s.menuIconWrap, { backgroundColor: colors.primary + "18" }]}>

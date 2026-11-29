@@ -20,7 +20,6 @@ import { useColors } from "@/hooks/useColors";
 import { useReadingAnalytics } from "@/hooks/useReadingAnalytics";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLocale } from "@/contexts/LocaleContext";
-import ChapterAudioSection from "@/components/ChapterAudioSection";
 import {
   getChapter,
   getChapters,
@@ -411,7 +410,6 @@ export default function ReaderScreen() {
             <Text style={[styles.chapterHeading, { color: colors.foreground }]}>{chapter.title}</Text>
             <Text style={{ color: colors.mutedForeground, fontSize: 11, marginBottom: 12 }}>{t("Okuma ilerleyişi, hesap bilgisi olmadan yazara toplu oturum istatistiği olarak sunulur.")}</Text>
             <View style={{ marginBottom: 12 }}>
-              <ChapterAudioSection key={chapter.id} chapterId={chapter.id} />
             </View>
             <View style={[styles.tipRow, { backgroundColor: colors.primary + "12", borderColor: colors.primary + "25" }]}>
               <Feather name="message-circle" size={13} color={colors.primary} />

@@ -38,9 +38,9 @@ const SECTIONS = [
       "SPEKTRUM, Topluluk Kurallarımıza aykırı içerikleri önceden bildirimde bulunmaksızın kaldırma hakkını saklı tutar. Tekrarlayan ihlaller hesabın askıya alınmasına veya kalıcı olarak kapatılmasına yol açabilir.",
   },
   {
-    title: "6. Jeton Sistemi",
+    title: "6. Ücretsiz İçerik",
     content:
-      "Jetonlar uygulama içi sanal birimlerdir; nakit değeri yoktur ve iade edilmez. Hesabınız kapatıldığında kullanılmamış jetonlarınız silinir. SPEKTRUM, jeton fiyatlarını ve kullanım koşullarını önceden bildirerek değiştirme hakkını saklı tutar.",
+      "SPEKTRUM'daki tüm hikayeler ve bölümler şu anda ücretsiz olarak okunabilir. Uygulama içinden içerik satın almanız gerekmez.",
   },
   {
     title: "7. Sorumluluk Sınırı",

@@ -65,14 +65,12 @@ function RootLayoutNav() {
       <Stack.Screen name="reading-stats/[id]" options={{ headerShown: false }} />
       <Stack.Screen name="book-import" options={{ headerShown: false }} />
       <Stack.Screen name="chapter-editor/[storyId]" options={{ headerShown: false }} />
-      <Stack.Screen name="jetonlar" options={{ headerShown: false }} />
       <Stack.Screen name="moderator" options={{ headerShown: false }} />
       <Stack.Screen name="push-settings" options={{ headerShown: false }} />
       <Stack.Screen name="ask/[uid]" options={{ headerShown: false }} />
       <Stack.Screen name="qa/[id]" options={{ headerShown: false }} />
       <Stack.Screen name="kvkk" options={{ headerShown: false }} />
       <Stack.Screen name="terms" options={{ headerShown: false }} />
-      <Stack.Screen name="odeme" options={{ headerShown: false }} />
     </Stack>
   );
 }

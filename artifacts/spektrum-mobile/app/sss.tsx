@@ -32,12 +32,8 @@ const SSS_DATA = [
     a: "İçerikler yapay zeka destekli sistemimizle birkaç dakika içinde incelenir. Onaylanan bölümler hemen yayınlanır. Reddedilen bölümler için gerekçe profil sayfanda görünür.",
   },
   {
-    q: "Jeton nedir, ne işe yarar?",
-    a: "Jetonlar platformun sanal para birimidir. Ücretli bölümleri açmak için kullanılır. Jetonlar bölüm başına ya da paket hâlinde satın alınabilir.",
-  },
-  {
     q: "Bir hikayeyi kayıt olmadan okuyabilir miyim?",
-    a: "Ücretsiz bölümleri kayıt olmadan okuyabilirsin. Yorum yapmak, beğeni bırakmak ve ücretli bölümlere erişmek için hesap oluşturman gerekir.",
+    a: "Tüm hikaye ve bölümleri ücretsiz okuyabilirsin. Yorum yapmak ve beğeni bırakmak için hesap oluşturman gerekir.",
   },
   {
     q: "Şifremi unuttum, ne yapmalıyım?",
@@ -54,10 +50,6 @@ const SSS_DATA = [
   {
     q: "Spektrum iOS ve Android'de çalışıyor mu?",
     a: "Evet, Spektrum hem iOS hem de Android cihazlarla tam uyumludur. App Store ve Google Play'den indirebilirsin.",
-  },
-  {
-    q: "Yazar olarak kazanç elde edebilir miyim?",
-    a: "Bölümlerini ücretli olarak yayınlayabilirsin. Okuyucuların ödediği jetonların bir kısmı yazara aktarılır. Detaylı bilgi için Yazar Programı sayfamızı incele.",
   },
 ];
 

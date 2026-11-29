@@ -3,6 +3,7 @@ import * as FileSystem from "expo-file-system/legacy";
 import type { DocumentPickerAsset } from "expo-document-picker";
 import type { ChapterAudio } from "@workspace/api-client-react";
 import { auth } from "./firebase";
+import { readChapterAudioResponse } from "./chapter-audio-response";
 export type { ChapterAudio } from "@workspace/api-client-react";
 export const MAX_AUDIO_BYTES = 100 * 1024 * 1024;
 function base() {
@@ -22,10 +23,10 @@ function usable(audio: ChapterAudio | null): ChapterAudio | null {
   return { ...audio, playbackUrl: `${base()}${audio.playbackUrl}` };
 }
 export async function getChapterAudio(chapterId: string): Promise<ChapterAudio | null> {
-  const res = await fetch(`${base()}/api/chapter-audio/${encodeURIComponent(chapterId)}`, { headers: await headers() });
-  const data = await res.json();
-  if (!res.ok) throw Object.assign(new Error(data.error ?? "Ses yüklenemedi. Tekrar dene."), { status: res.status });
-  return usable(data.audio);
+  const res = await fetch(`${base()}/api/chapter-audio/${encodeURIComponent(chapterId)}`, {
+    headers: { ...await headers(), Accept: "application/json" },
+  });
+  return usable(await readChapterAudioResponse(res));
 }
 export async function removeChapterAudio(chapterId: string, previousId: string) {
   const res = await fetch(`${base()}/api/chapter-audio/${encodeURIComponent(chapterId)}`, {
