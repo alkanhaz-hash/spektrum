@@ -14,6 +14,7 @@ import { getAuth } from "firebase-admin/auth";
 import { getStorage } from "firebase-admin/storage";
 import { loadEnglishBooks, EXPECTED_SOURCES } from "./english-seed-library.mjs";
 import { assertReceipt } from "./extend-seeded-books.mjs";
+import { RECEIPT as COVER_REFRESH_RECEIPT, decodeCover } from "./cover-refresh-core.mjs";
 
 export const PROJECT = "spektrum-5c7cc";
 export const BUCKET = `${PROJECT}.firebasestorage.app`;
@@ -212,6 +213,7 @@ async function verifyWritten(db, books, covers, digest) {
   requireCondition(receipt.exists && data.status === "complete" && data.contentDigest === digest &&
     data.authorConsentConfirmed === true && data.assignments?.length === 10, "Publication receipt mismatch.");
   const source = assertReceipt(await db.doc(`privateSeedRuns/${SOURCE_ID}`).get(), SOURCE_ID);
+  const refreshedCovers = (await db.doc(`privateSeedRuns/${COVER_REFRESH_RECEIPT}`).get()).data();
   for (const [index, book] of books.entries()) {
     const assignment = data.assignments[index];
     requireCondition(assignment.storyId === book.id && assignment.sourceStoryId === book.authorSourceStoryId &&
@@ -235,7 +237,16 @@ async function verifyWritten(db, books, covers, digest) {
         requireCondition(body[key] === value, `Published chapter mismatch: ${key}`);
       }
     }
-    await verifyCover(stored.coverUrl, covers[index].bytes);
+    const refreshed = refreshedCovers?.status === "complete"
+      ? refreshedCovers.records?.find(record => record.storyId === book.id) : null;
+    if (refreshed) {
+      const currentBytes = decodeCover(stored.coverUrl);
+      requireCondition(refreshed.originalArtworkSha256 === covers[index].hash &&
+        sha(currentBytes) === refreshed.coverSha256, "Refreshed English cover receipt mismatch.");
+      await verifyCover(stored.coverUrl, currentBytes);
+    } else {
+      await verifyCover(stored.coverUrl, covers[index].bytes);
+    }
   }
   return { books: 10, chapters: 30, covers: 10, verified: true };
 }

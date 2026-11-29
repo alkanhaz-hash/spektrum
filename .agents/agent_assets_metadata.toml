@@ -126,3 +126,31 @@ mtime_ms = 1795779005218
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:b4daaf7c-898e-4f14-b630-1fba06ded765/096836dd-aba3-4e28-97ad-22621b43237d/17b8fb60-f892-45b1-ac4d-a8074ba4e6fe"
 storage_version_token = "1795779033525058"
 content_type = "text/html"
+
+[[outputs]]
+id = "8gmK5ER0-bOh8nHkdIXaD"
+uri = "file://generated-artifacts/accessible-book-covers/kapak-dogrulama-raporu.html"
+type = "html"
+title = "30 kitabın kapakları ve doğrulama raporu"
+description = "10 yeni gerçekçi İngilizce kapak, 20 kurtarılan Türkçe kapak; her kitap için canlı kayıttan doğrulanan görsel ve önizleme bağlantısı."
+logical_id = "09104eb0-22fd-46fa-a88c-bcbce2a46e8d"
+content_hash = "sha256:d699db76ef9208c0e02480188293bc93485e506ca1f2513690386b5fc43a1601"
+size = 2883475
+mtime_ms = 1795958928265
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:b4daaf7c-898e-4f14-b630-1fba06ded765/09104eb0-22fd-46fa-a88c-bcbce2a46e8d/dc19fa83-c302-4c9d-9d67-05ffa2abf29f"
+storage_version_token = "1795959168325370"
+content_type = "text/html"
+
+[[outputs]]
+id = "EWJ8Ce9vSc7XSO41YnbQP"
+uri = "file://generated-artifacts/accessible-book-covers/en-covers.jpg"
+type = "image"
+title = "Yeni gerçekçi İngilizce kitap kapakları"
+description = "On kitabın başlığına ve konusuna özel hazırlanan yeni kapakların toplu görünümü."
+logical_id = "4474a078-072d-4ca1-b3c0-80dcd31f03b0"
+content_hash = "sha256:3e3dd6f1e3be8b6ec7ebdf9051dc3deb6ede5b386b3566ae559e8a32f2c4d6a3"
+size = 430578
+mtime_ms = 1795958522344
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:b4daaf7c-898e-4f14-b630-1fba06ded765/4474a078-072d-4ca1-b3c0-80dcd31f03b0/58f8bdbd-4849-4542-aed2-e9dcbc6906a8"
+storage_version_token = "1795959169721891"
+content_type = "image/jpeg"
