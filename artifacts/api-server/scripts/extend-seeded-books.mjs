@@ -8,7 +8,8 @@
 import { initializeApp, cert, deleteApp } from "firebase-admin/app";
 import { FieldValue, getFirestore } from "firebase-admin/firestore";
 import { getAuth } from "firebase-admin/auth";
-import { pathToFileURL } from "node:url";
+import { pathToFileURL, fileURLToPath } from "node:url";
+import { readFile } from "node:fs/promises";
 import {
   EXPECTED_BOOKS,
   EXTENSION_ID,
@@ -21,6 +22,22 @@ import {
 const PROJECT = "spektrum-5c7cc";
 const REVISION_ID = "spektrum-genre-separated-library";
 const RECEIPT_PATH = `privateSeedRuns/${EXTENSION_ID}`;
+const MODERATION_FILE = fileURLToPath(new URL("../../../generated-artifacts/turkish-extensions/moderation.json", import.meta.url));
+
+export function protectedStoryHash(story) {
+  const mutable = new Set(["chapterCount", "updatedAt", "readCount", "likeCount", "commentCount"]);
+  return sha256(JSON.stringify(Object.fromEntries(
+    Object.entries(story).filter(([key]) => !mutable.has(key)).sort(([a], [b]) => a.localeCompare(b)),
+  )));
+}
+
+export function assertModeration(review, digest) {
+  if (!review || review.contentDigest !== digest || review.status !== "approved" ||
+      review.results?.length !== 200 || new Set(review.results.map(item => item.id)).size !== 200 ||
+      review.results.some(item => item.flagged !== false || item.categories?.length !== 0)) {
+    throw new Error("200 güncel bölümün içerik denetimi eksik veya onaysız; yayın durduruldu.");
+  }
+}
 
 export function checkArgs(args) {
   const modes = args.filter(arg => ["--check", "--verify", "--apply"].includes(arg));
@@ -174,7 +191,7 @@ async function readSeedState(db, books, auth) {
   return { assignments, receiptData, stories, chaptersByBook };
 }
 
-async function verifyWritten(db, books, digest) {
+export async function verifyWritten(db, books, digest) {
   const receipt = await db.doc(RECEIPT_PATH).get();
   if (!receipt.exists || receipt.data().status !== "complete" || receipt.data().contentDigest !== digest ||
       receipt.data().assignments?.length !== books.length) {
@@ -211,16 +228,20 @@ async function verifyWritten(db, books, digest) {
         !Number.isSafeInteger(story.chapterCount) || story.chapterCount < book.base.chapterCount + 10) {
       throw new Error(`${book.storyId}: kitap/yazar makbuzu veya bölüm sayacı yazım sonrası uyuşmuyor.`);
     }
+    if (!writtenAssignment.protectedStorySha256 ||
+        protectedStoryHash(story) !== writtenAssignment.protectedStorySha256) {
+      throw new Error(`${book.storyId}: korunması gereken kitap bilgileri veya kapak değişti.`);
+    }
     const oldSnapshots = saved.slice(cursor, cursor += book.base.chapterCount);
     assertExistingChapters(book, oldSnapshots);
     const newChapters = buildNewChapters(book, book.base.chapterCount + 1);
     for (const expected of newChapters) {
       const snapshot = saved[cursor++];
-      const saved = snapshot.data();
-      if (!snapshot.exists || snapshot.id !== expected.id || saved.storyId !== book.storyId ||
-          saved.order !== expected.order || saved.title !== expected.title ||
-          saved.content !== expected.content || saved.wordCount !== expected.wordCount ||
-          saved.status !== "published" || saved.isPaid !== false || saved.price !== 0) {
+      const actual = snapshot.data();
+      if (!snapshot.exists || snapshot.id !== expected.id || actual.storyId !== book.storyId ||
+          actual.order !== expected.order || actual.title !== expected.title ||
+          actual.content !== expected.content || actual.wordCount !== expected.wordCount ||
+          actual.status !== "published" || actual.isPaid !== false || actual.price !== 0) {
         throw new Error(`${book.storyId}: yeni bölüm canlı okumada beklenen içerikle uyuşmuyor.`);
       }
     }
@@ -325,7 +346,7 @@ async function applyExtension(db, books, digest) {
     transaction.create(receiptRef, {
       status: "complete",
       contentDigest: digest,
-      assignments: books.map(book => {
+      assignments: books.map((book, index) => {
         const assignment = assignmentMap.get(book.storyId);
         return {
           storyId: book.storyId,
@@ -335,9 +356,11 @@ async function applyExtension(db, books, digest) {
           chapterCountBefore: book.base.chapterCount,
           firstNewOrder: book.base.chapterCount + 1,
           lastNewOrder: book.base.chapterCount + 10,
+          protectedStorySha256: protectedStoryHash(currentStories[index].data()),
         };
       }),
       createdAt: FieldValue.serverTimestamp(),
+      moderation: { status: "approved", chapters: 200, contentDigest: digest },
     });
   });
 }
@@ -349,7 +372,7 @@ async function main() {
   const totalWords = books.reduce((total, book) => total +
     book.chapters.reduce((count, chapter) => count + chapter.content.trim().split(/\s+/u).filter(Boolean).length, 0), 0);
   console.log(`Yerel kontrol: ${books.length} kitap, ${books.length * 10} yeni bölüm, ${totalWords.toLocaleString("tr")} kelime.`);
-  if (mode === "check") {
+  if (mode === "--check") {
     console.log("Çevrimdışı içerik ve tekrar kontrolü geçti; Firebase'e bağlanılmadı.");
     return;
   }
@@ -375,7 +398,7 @@ async function main() {
       console.log("İçerik daha önce eklenmiş ve canlı kayıtlar doğrulandı:", verified);
       return;
     }
-    if (mode === "verify") throw new Error("Yeni bölümlerin üretim makbuzu henüz bulunmuyor.");
+    if (mode === "--verify") throw new Error("Yeni bölümlerin üretim makbuzu henüz bulunmuyor.");
     await readSeedState(db, books, getAuth(app));
     console.log("Salt-okunur makbuz kontrolü geçti: 20 eski kitap, 10 izinli yazar, mevcut bölümler ve yeni kimlikler uygun.");
     console.table(books.map(book => ({
@@ -383,10 +406,12 @@ async function main() {
       mevcutBölüm: book.base.chapterCount,
       yeniBölüm: `${book.base.chapterCount + 1}–${book.base.chapterCount + 10}`,
     })));
-    if (mode !== "apply") {
+    if (mode !== "--apply") {
       console.log("Ön kontrol tamamlandı; hiçbir üretim kaydı değiştirilmedi.");
       return;
     }
+    const moderation = JSON.parse(await readFile(MODERATION_FILE, "utf8"));
+    assertModeration(moderation, digest);
     await applyExtension(db, books, digest);
     const verified = await verifyWritten(db, books, digest);
     console.log("Canlı doğrulama başarılı:", verified);

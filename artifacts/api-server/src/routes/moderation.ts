@@ -99,7 +99,7 @@ function matchesKeyword(text: string, keyword: string): boolean {
   return pattern.test(text);
 }
 
-function scanText(text: string): ScanResult {
+export function scanText(text: string): ScanResult {
   const lower = text.toLowerCase();
   const found: Category[] = [];
 

@@ -82,6 +82,9 @@ export function validateBookExtension(book) {
       throw new Error(`${context}: ${count} kelime; her bölüm 500–600 kelime olmalı.`);
     }
     const body = normalizedText(chapter.content);
+    if (/bir sonraki sahneye|sonraki bölümün başındaki|sahne artık tamamlanmış/iu.test(chapter.content)) {
+      throw new Error(`${context}: yayımlanacak metinde editoryal geçiş notu bulundu.`);
+    }
     if (seenBodies.has(body)) throw new Error(`${context}: yinelenen bölüm metni.`);
     seenBodies.add(body);
     const paragraphs = chapter.content.trim().split(/\n\s*\n/u).map(p => normalizedText(p)).filter(Boolean);

@@ -103,3 +103,9 @@ test("rejects a reused paragraph even when the rest of two books differs", () =>
   books[1].chapters[0].content = targetParagraphs.join("\n\n");
   assert.throws(() => validateExtensionCollection(books), /Kitaplar arasında tekrar kullanılan paragraf/u);
 });
+
+test("rejects drafting directions left inside a published chapter", () => {
+  const book = sampleBook();
+  book.chapters[0].content += " Bir sonraki sahneye geçildi.";
+  assert.throws(() => validateBookExtension(book), /editoryal geçiş notu/u);
+});

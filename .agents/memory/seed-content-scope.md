@@ -14,3 +14,9 @@ Yeni İngilizce kitapların kapsamı, izinli eski hesap başına bir kitap ve ki
 **Why:** Kullanıcı önceki İngilizce kitap uzunluğu talebini değiştirerek “her biri 3 bölüm olsun” dedi. Hesap kapsamını bağımsız yeni kullanıcılara genişletmedi.
 
 **How to apply:** Eski planlarda İngilizce kitap başına on bölüm yazsa bile güncel üç bölüm isteğini esas al. Ayrı bir değişiklik istenmedikçe önceki 500–600 kelimelik bölüm uzunluğunu koru.
+
+Türkçe kitapların devam talepleri, eski kısa bölümleri değiştirme izni değildir. Mevcut metinleri koru ve devamı kitabın gerçek sonundan sonra ayrı yeni bölümler olarak ekle.
+
+**Why:** Kullanıcı tekrar tekrar kitaplarda yeni bölüm göremediğini bildirdi; istediği şey eski metnin yeniden yazılması veya yalnızca yerel taslak hazırlanması değil, okura açık yeni devam bölümleridir.
+
+**How to apply:** İçerik yayımlandı demeden önce canlı bölüm sayısının önce/sonrasını ve yeni bölümlerin tamamının misafir okur erişimini doğrula; kitap bağlantılarıyla somut sonuç ver.

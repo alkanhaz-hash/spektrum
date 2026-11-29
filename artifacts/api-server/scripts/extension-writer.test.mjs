@@ -2,11 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { SEED_RECEIPTS, sha256 } from "./extension-library.mjs";
+import { SEED_RECEIPTS, EXTENSION_ID, buildNewChapters, sha256 } from "./extension-library.mjs";
 import {
   assertBookIdentity,
   assertExistingChapters,
   assertReceipt,
+  assertModeration,
+  protectedStoryHash,
+  verifyWritten,
   checkArgs,
 } from "./extend-seeded-books.mjs";
 
@@ -120,4 +123,69 @@ test("the offline gate does not connect to Firebase when the twenty-book package
     assert.match(result.stderr, /İçerik klasöründe tam 20 kitap paketi/u);
     assert.doesNotMatch(result.stderr, /hizmet hesabı/u);
   }
+});
+
+test("cover and author metadata remain protected while chapter and reader counters can advance", () => {
+  const story = { title: "Kitap", authorId: "old-author", coverUrl: "data:image/webp;base64,test", chapterCount: 6, readCount: 2 };
+  assert.equal(protectedStoryHash(story), protectedStoryHash({ ...story, chapterCount: 16, readCount: 3, updatedAt: "now" }));
+  assert.notEqual(protectedStoryHash(story), protectedStoryHash({ ...story, coverUrl: "broken" }));
+  assert.notEqual(protectedStoryHash(story), protectedStoryHash({ ...story, authorId: "someone-else" }));
+});
+
+test("publishing requires an approved moderation result for the exact current content digest", () => {
+  const review = {
+    contentDigest: "current",
+    status: "approved",
+    results: Array.from({ length: 200 }, (_, i) => ({ id: `chapter-${i}`, flagged: false, categories: [] })),
+  };
+  assert.doesNotThrow(() => assertModeration(review, "current"));
+  assert.throws(() => assertModeration(review, "changed"));
+  assert.throws(() => assertModeration({ ...review, results: review.results.slice(1) }, "current"));
+  review.results[0].flagged = true;
+  assert.throws(() => assertModeration(review, "current"));
+});
+
+test("post-publication verification reads every new record and never shadows its saved inventory", async () => {
+  const { book, snapshots: oldSnapshots } = existingFixture();
+  book.storyId = storyId;
+  book.seedId = seedId;
+  book.base.lastChapterOrder = book.base.chapterCount;
+  book.storyArc = "Bu devamda karakterlerin önceki yolculukta öğrendikleri korunur ve ortak bir çalışmayla yeni bir sorun sonuçlandırılır.";
+  book.chapters = Array.from({ length: 10 }, (_, chapterIndex) => ({
+    title: `Devam ${chapterIndex + 1}`,
+    summary: "Karakterlerin yeni sorunu somut bir kararla ilerlettiği bağımsız bölüm.",
+    content: Array.from({ length: 5 }, (_, paragraphIndex) =>
+      Array.from({ length: 100 }, (_, wordIndex) =>
+        `bölüm${chapterIndex}paragraf${paragraphIndex}kelime${wordIndex}`).join(" ")).join("\n\n"),
+  }));
+  const authorId = "seed-author-0";
+  const story = { authorId, seedCollection: seedId, title: book.base.title,
+    status: "published", chapterCount: 16, coverUrl: "unchanged" };
+  const newChapters = buildNewChapters(book, 7);
+  const records = new Map([
+    [`stories/${storyId}`, snapshot(storyId, story)],
+    ...oldSnapshots.map(item => [`chapters/${item.id}`, item]),
+    ...newChapters.map(item => [`chapters/${item.id}`, snapshot(item.id, item)]),
+  ]);
+  for (const [id, ids] of Object.entries(SEED_RECEIPTS)) {
+    records.set(`privateSeedRuns/${id}`, snapshot(id, {
+      status: "complete", authorConsentConfirmed: true,
+      assignments: ids.map((id, i) => ({ storyId: id, authorId: `seed-author-${i}` })),
+    }));
+  }
+  const receiptPath = `privateSeedRuns/${EXTENSION_ID}`;
+  records.set(receiptPath, snapshot(EXTENSION_ID, {
+    status: "complete", contentDigest: "test-digest",
+    assignments: [{ storyId, authorId, seedId, titleAtWrite: book.base.title,
+      chapterCountBefore: 6, firstNewOrder: 7, lastNewOrder: 16,
+      protectedStorySha256: protectedStoryHash(story) }],
+  }));
+  const db = {
+    doc: path => ({ path, get: async () => records.get(path) }),
+    getAll: async (...refs) => refs.map(ref => records.get(ref.path)),
+  };
+  assert.deepEqual(await verifyWritten(db, [book], "test-digest"), { books: 1, chapters: 10 });
+  const last = newChapters.at(-1);
+  records.set(`chapters/${last.id}`, snapshot(last.id, { ...last, content: "Değişmiş metin." }));
+  await assert.rejects(verifyWritten(db, [book], "test-digest"), /yeni bölüm canlı okumada/u);
 });

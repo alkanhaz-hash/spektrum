@@ -154,3 +154,31 @@ mtime_ms = 1795958522344
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:b4daaf7c-898e-4f14-b630-1fba06ded765/4474a078-072d-4ca1-b3c0-80dcd31f03b0/58f8bdbd-4849-4542-aed2-e9dcbc6906a8"
 storage_version_token = "1795959169721891"
 content_type = "image/jpeg"
+
+[[outputs]]
+id = "8MuWDjqdF12bqIST94gQp"
+uri = "file://generated-artifacts/turkish-extensions/turkce-bolumler-yayin-raporu.html"
+type = "html"
+title = "Tamamlanan yayın ve ekran doğrulaması"
+description = "20 kitabın önce/sonra tablosu, 200 yeni bölümün okuma bağlantıları, kelime sayıları ve ekran kontrolündeki açık bulgular."
+logical_id = "a48dc35e-8b80-49ac-b58c-7cf3ed50cbfa"
+content_hash = "sha256:5bb025c3bb6efba9457ef087e92cee069ba169d6f43827dc8a67d5bebda244d5"
+size = 76458
+mtime_ms = 1795961399629
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:b4daaf7c-898e-4f14-b630-1fba06ded765/a48dc35e-8b80-49ac-b58c-7cf3ed50cbfa/7461a8e5-597b-41a8-b5cd-c68baa0bad00"
+storage_version_token = "1795961515415845"
+content_type = "text/html"
+
+[[outputs]]
+id = "Hdr2IZi2uObfBS_IT30zS"
+uri = "file://generated-artifacts/turkish-extensions/dogrulanan-yeni-bolum-listesi.jpg"
+type = "image"
+title = "Yeni bölümlerin ekranda görünen kanıtı"
+description = "Son Kapının Anahtarı: eski 1–6. bölümler korunmuş; yeni 7. bölüm ve sonraki uzun bölümler aynı listede görünüyor."
+logical_id = "aeabe987-ecc4-40dc-8884-6c35de4385f3"
+content_hash = "sha256:aecdd79ce9c78dc223ccd87f97f1cbabf3e8fecb5654cd0123e12878bb0bc90a"
+size = 32313
+mtime_ms = 1795961498201
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:b4daaf7c-898e-4f14-b630-1fba06ded765/aeabe987-ecc4-40dc-8884-6c35de4385f3/3729e290-0d5f-4f24-8943-1c96f1efdf55"
+storage_version_token = "1795961516766996"
+content_type = "image/jpeg"
