@@ -1,5 +1,7 @@
 /** Application-owned interface copy, never user-authored content. */
 export const englishUi: Record<string, string> = {
+  "Google Play'den indir": "Get it on Google Play",
+  "İndir": "Download",
   "Bana anonim soru sor": "Ask me an anonymous question",
   "Google ile devam et": "Continue with Google",
   "Dosya okunuyor...": "Reading file...",

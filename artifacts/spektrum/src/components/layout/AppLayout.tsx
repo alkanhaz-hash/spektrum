@@ -6,7 +6,7 @@ import { logoutUser } from "@/lib/auth-service";
 import {
   LogOut, User, Search, Menu, Compass, PenLine, Shield,
   MessageSquare, Bell, Coins, Info, Mail, FileText, HelpCircle,
-  ChevronRight, Home, Settings, CirclePlus,
+  ChevronRight, Home, Settings, CirclePlus, Download,
 } from "lucide-react";
 import {
   getConversations, getNotifications, markAllNotificationsRead,
@@ -38,6 +38,8 @@ const SITE_MENU_ITEMS = [
   { href: "/kvkk",       label: "KVKK & Gizlilik",       icon: FileText },
   { href: "/terms",      label: "Kullanım Koşulları",    icon: FileText },
 ];
+
+const PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=com.alkanhaz.spektrum";
 
 export function Navbar() {
   const { user, profile } = useAuth();
@@ -133,6 +135,20 @@ export function Navbar() {
           <Link href="/search" className="sm:hidden text-foreground/60 hover:text-primary transition-colors" aria-label={t("Ara")}>
             <Search className="w-5 h-5" />
           </Link>
+
+          <a
+            href={PLAY_STORE_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={t("Google Play'den indir")}
+            title={t("Google Play'den indir")}
+            data-testid="link-google-play-download"
+            className="inline-flex h-9 min-w-9 items-center justify-center gap-2 rounded-full bg-primary px-2.5 text-xs font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90"
+          >
+            <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="sm:hidden">{t("İndir")}</span>
+            <span className="hidden sm:inline">{t("Google Play'den indir")}</span>
+          </a>
 
           {user ? (
             <>
