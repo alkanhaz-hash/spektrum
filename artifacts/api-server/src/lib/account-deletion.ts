@@ -440,6 +440,8 @@ export async function deleteAccountData(uid: string): Promise<AccountDeletionRes
       throw new Error("Silme sırasında yeni kullanıcı içeriği algılandı; işlem yeniden denenmeli.");
     }
 
+    await db.doc(`users/${uid}/profileMedia/avatar`).delete();
+    await db.doc(`users/${uid}/profileMedia/cover`).delete();
     await db.doc(`users/${uid}`).delete();
     progress.firestoreDocuments += 1;
 

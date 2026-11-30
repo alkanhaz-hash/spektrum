@@ -1,5 +1,6 @@
 import { ref, uploadBytes, getDownloadURL, deleteObject } from "firebase/storage";
 import { storage } from "./firebase";
+import { uploadProfilePhoto } from "./profile-photo";
 
 /**
  * Converts any image file to WebP using canvas API.
@@ -61,17 +62,11 @@ export async function uploadMessageMedia(conversationId: string, uid: string, fi
 }
 
 export async function uploadUserAvatar(uid: string, file: File): Promise<string> {
-  const webpBlob = await convertToWebP(file, 512);
-  const storageRef = ref(storage, `avatars/${uid}/avatar.webp`);
-  await uploadBytes(storageRef, webpBlob, { contentType: webpBlob.type });
-  return getDownloadURL(storageRef);
+  return uploadProfilePhoto(uid, "avatar", file);
 }
 
 export async function uploadUserCover(uid: string, file: File): Promise<string> {
-  const webpBlob = await convertToWebP(file, 1280);
-  const storageRef = ref(storage, `covers/users/${uid}/cover.webp`);
-  await uploadBytes(storageRef, webpBlob, { contentType: webpBlob.type });
-  return getDownloadURL(storageRef);
+  return uploadProfilePhoto(uid, "cover", file);
 }
 
 

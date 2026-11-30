@@ -1,5 +1,6 @@
 export function getProfileSaveError(error: unknown): string {
   const code = (error as { code?: string } | null)?.code;
+  if (code === "profile-photo/rejected" && error instanceof Error) return error.message;
   if (code === "storage/quota-exceeded") {
     return "Fotoğraf hizmeti kota veya faturalandırma sınırı nedeniyle kullanılamıyor. Değişikliklerin kaydedilmedi. Lütfen daha sonra tekrar dene.";
   }

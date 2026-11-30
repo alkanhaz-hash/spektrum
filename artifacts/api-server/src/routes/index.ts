@@ -9,6 +9,7 @@ import playCertificateRouter from "./play-certificate";
 import weeklyVotingRouter from "./weekly-voting";
 import readingAnalyticsRouter from "./reading-analytics";
 import chapterAudioRouter from "./chapter-audio";
+import profileMediaRouter from "./profile-media";
 
 const router: IRouter = Router();
 router.use(pushRouter);
@@ -22,5 +23,6 @@ router.use(playCertificateRouter);
 router.use(weeklyVotingRouter);
 router.use(readingAnalyticsRouter);
 router.use(chapterAudioRouter);
+router.use(profileMediaRouter);
 
 export default router;
