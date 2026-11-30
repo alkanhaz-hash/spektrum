@@ -25,6 +25,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { logoutUser, updateUserProfile, deleteAccount, UserProfile } from "@/lib/auth-service";
 import { getStoriesByAuthor, getFollowers, getFollowing, getBookmarkedStories, Story } from "@/lib/firestore-service";
 import { uploadUserAvatar, uploadUserCover } from "@/lib/storage-service";
+import { getProfileSaveError } from "@/lib/profile-upload-error";
 import { getPublicProfileUrl } from "@/lib/share-links";
 import { useLocale } from "@/contexts/LocaleContext";
 
@@ -232,8 +233,8 @@ function EditProfileModal({
       await updateUserProfile(user.uid, patch);
       onSave(patch);
       onClose();
-    } catch {
-      Alert.alert("Hata", "Profil kaydedilemedi. Lütfen tekrar dene.");
+    } catch (error) {
+      Alert.alert("Profil kaydedilemedi", getProfileSaveError(error));
     } finally {
       setSaving(false);
     }

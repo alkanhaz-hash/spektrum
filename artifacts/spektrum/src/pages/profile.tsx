@@ -23,6 +23,7 @@ import {
   blockUser, unblockUser, isUserBlocked,
 } from "@/lib/firestore-service";
 import { uploadUserAvatar, uploadUserCover } from "@/lib/storage-service";
+import { getProfileSaveError } from "@/lib/profile-upload-error";
 import { moderateText } from "@/lib/moderation-service";
 import { useToast } from "@/hooks/use-toast";
 
@@ -115,11 +116,9 @@ function EditPanel({ profile, onSave, onClose }: EditPanelProps) {
       toast({ title: "Profil güncellendi!" });
       onClose();
     } catch (err: unknown) {
-      const code = (err as { code?: string })?.code;
-      const msg = (err as { message?: string })?.message;
       toast({
         title: "Profil kaydedilemedi",
-        description: code ? `Hata: ${code}` : msg || "Bilinmeyen bir hata oluştu.",
+        description: getProfileSaveError(err),
         variant: "destructive",
       });
     } finally {

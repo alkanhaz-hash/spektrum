@@ -5,23 +5,38 @@ import { storage } from "./firebase";
  * Converts any image file to WebP using canvas API.
  * Falls back to original file if browser doesn't support it.
  */
-async function convertToWebP(file: File): Promise<Blob> {
-  return new Promise((resolve) => {
+async function convertToWebP(file: File, maxDimension?: number): Promise<Blob> {
+  return new Promise((resolve, reject) => {
     const img = new Image();
     const url = URL.createObjectURL(file);
     img.onload = () => {
       const canvas = document.createElement("canvas");
-      canvas.width = img.width;
-      canvas.height = img.height;
-      const ctx = canvas.getContext("2d")!;
-      ctx.drawImage(img, 0, 0);
+      const scale = maxDimension ? Math.min(1, maxDimension / Math.max(img.width, img.height)) : 1;
+      canvas.width = Math.max(1, Math.round(img.width * scale));
+      canvas.height = Math.max(1, Math.round(img.height * scale));
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        URL.revokeObjectURL(url);
+        if (maxDimension) reject(new Error("Fotoğraf hazırlanamadı."));
+        else resolve(file);
+        return;
+      }
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
       canvas.toBlob(
-        (blob) => { URL.revokeObjectURL(url); resolve(blob || file); },
+        (blob) => {
+          URL.revokeObjectURL(url);
+          if (maxDimension && !blob) reject(new Error("Fotoğraf hazırlanamadı."));
+          else resolve(blob || file);
+        },
         "image/webp",
         0.85
       );
     };
-    img.onerror = () => { URL.revokeObjectURL(url); resolve(file); };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      if (maxDimension) reject(new Error("Fotoğraf okunamadı."));
+      else resolve(file);
+    };
     img.src = url;
   });
 }
@@ -46,16 +61,16 @@ export async function uploadMessageMedia(conversationId: string, uid: string, fi
 }
 
 export async function uploadUserAvatar(uid: string, file: File): Promise<string> {
-  const webpBlob = await convertToWebP(file);
+  const webpBlob = await convertToWebP(file, 512);
   const storageRef = ref(storage, `avatars/${uid}/avatar.webp`);
-  await uploadBytes(storageRef, webpBlob, { contentType: "image/webp" });
+  await uploadBytes(storageRef, webpBlob, { contentType: webpBlob.type });
   return getDownloadURL(storageRef);
 }
 
 export async function uploadUserCover(uid: string, file: File): Promise<string> {
-  const webpBlob = await convertToWebP(file);
+  const webpBlob = await convertToWebP(file, 1280);
   const storageRef = ref(storage, `covers/users/${uid}/cover.webp`);
-  await uploadBytes(storageRef, webpBlob, { contentType: "image/webp" });
+  await uploadBytes(storageRef, webpBlob, { contentType: webpBlob.type });
   return getDownloadURL(storageRef);
 }
 
