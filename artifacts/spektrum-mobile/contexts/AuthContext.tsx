@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { User } from "firebase/auth";
-import { onAuthChange, getUserProfile, UserProfile } from "@/lib/auth-service";
+import { onAuthChange, getUserProfile, watchUserProfile, UserProfile } from "@/lib/auth-service";
 import { firebaseReady } from "@/lib/firebase";
 import { clearImportRecovery } from "@/lib/book-import-recovery";
 
@@ -40,26 +40,42 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     try {
       let previousUid: string | null = null;
-      const unsub = onAuthChange(async (u) => {
+      let stopProfile: (() => void) | undefined;
+      let generation = 0;
+      let stopped = false;
+      const unsub = onAuthChange((u) => {
+        const currentGeneration = ++generation;
+        stopProfile?.();
+        stopProfile = undefined;
         const oldUid = previousUid;
         previousUid = u?.uid ?? null;
         if (oldUid && oldUid !== previousUid) {
           void clearImportRecovery(oldUid).catch(() => console.warn("Aktarımın cihaz kurtarma kaydı temizlenemedi."));
         }
         setUser(u);
+        setProfile(null);
         if (u) {
-          try {
-            const p = await getUserProfile(u.uid);
+          setLoading(true);
+          // Firebase emits the user before a first Google profile has been
+          // written. Keep listening so that initial "missing" isn't permanent.
+          stopProfile = watchUserProfile(u.uid, (p) => {
+            if (stopped || generation !== currentGeneration) return;
             setProfile(p);
-          } catch {
-            setProfile(null);
-          }
+            setLoading(false);
+          }, () => {
+            if (stopped || generation !== currentGeneration) return;
+            setLoading(false);
+          });
         } else {
-          setProfile(null);
+          setLoading(false);
         }
-        setLoading(false);
       });
-      return unsub;
+      return () => {
+        stopped = true;
+        ++generation;
+        stopProfile?.();
+        unsub();
+      };
     } catch {
       setLoading(false);
       return;

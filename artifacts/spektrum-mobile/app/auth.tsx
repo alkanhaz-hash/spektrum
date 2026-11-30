@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -15,9 +15,8 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { Feather } from "@expo/vector-icons";
-import Constants from "expo-constants";
-import { GoogleSignin, isErrorWithCode, statusCodes } from "@react-native-google-signin/google-signin";
-import { loginUser, loginWithGoogleCredential, registerUser, resetPassword } from "@/lib/auth-service";
+import { loginUser, registerUser, resetPassword } from "@/lib/auth-service";
+import { googleSignInError, signInWithGoogle } from "@/lib/google-sign-in";
 import { useColors } from "@/hooks/useColors";
 import { useLocale } from "@/contexts/LocaleContext";
 import { LanguagePicker } from "@/components/LanguagePicker";
@@ -42,6 +41,7 @@ export default function AuthScreen() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const googleInProgress = useRef(false);
 
   const handleForgotPassword = async () => {
     if (!email.trim()) {
@@ -138,41 +138,18 @@ export default function AuthScreen() {
       setError("Google ile giriş şu anda yalnızca Android uygulamasında kullanılabilir.");
       return;
     }
-    const webClientId =
-      Constants.expoConfig?.extra?.googleWebClientId ??
-      process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;
-    if (typeof webClientId !== "string" || !webClientId.trim()) {
-      setError("Google girişi yapılandırılmamış. Lütfen uygulamayı güncelledikten sonra tekrar dene.");
-      return;
-    }
-
+    if (googleInProgress.current || loading) return;
+    googleInProgress.current = true;
     setLoading(true);
     setError("");
     try {
-      GoogleSignin.configure({ webClientId, offlineAccess: false });
-      await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
-      const response = await GoogleSignin.signIn();
-      if (response.type === "cancelled") return;
-      const idToken = response.data.idToken;
-      if (!idToken) {
-        setError("Google kimlik doğrulama bilgisi alınamadı. Lütfen tekrar dene.");
-        return;
-      }
-      await loginWithGoogleCredential(idToken);
+      await signInWithGoogle();
       if (router.canGoBack()) router.back();
       else router.replace("/");
     } catch (e: unknown) {
-      if (isErrorWithCode(e) && e.code === statusCodes.SIGN_IN_CANCELLED) return;
-      if (isErrorWithCode(e) && e.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
-        setError("Google Play Hizmetleri güncel değil veya kullanılamıyor. Güncelleyip tekrar dene.");
-      } else if (isErrorWithCode(e) && (e.code === "10" || e.code === "DEVELOPER_ERROR")) {
-        setError("Google girişi için Play uygulama imzalama SHA-1 değerinin Firebase Android uygulamasına eklenmesi ve Google hizmet dosyasının güncellenmesi gerekiyor.");
-      } else if (isErrorWithCode(e) && e.code === statusCodes.IN_PROGRESS) {
-        setError("Google giriş işlemi zaten sürüyor. Lütfen tamamlanmasını bekle.");
-      } else {
-        setError("Google ile giriş tamamlanamadı. İnternet bağlantını kontrol edip yeniden dene.");
-      }
+      setError(googleSignInError(e));
     } finally {
+      googleInProgress.current = false;
       setLoading(false);
     }
   };

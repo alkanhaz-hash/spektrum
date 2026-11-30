@@ -496,7 +496,25 @@ export default function ProfileScreen() {
     );
   }
 
-  if (!user || !profile) return <LoginPrompt />;
+  if (!user) return <LoginPrompt />;
+  if (!profile) {
+    return (
+      <View style={[lp.container, { backgroundColor: colors.background }]}>
+        <Text style={[lp.sub, { color: colors.foreground }]}>
+          {t("Hesabına giriş yapıldı ancak profilin henüz yüklenemedi.")}
+        </Text>
+        <TouchableOpacity
+          style={[lp.btn, { backgroundColor: colors.primary }]}
+          onPress={() => { void refreshProfile(); }}
+        >
+          <Text style={lp.btnText}>{t("Tekrar dene")}</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={lp.feedbackBtn} onPress={() => router.push("/iletisim")}>
+          <Text style={[lp.feedbackBtnText, { color: colors.foreground }]}>{t("Geri Bildirim ve Destek")}</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
 
   const badges = getBadges(profile);
 

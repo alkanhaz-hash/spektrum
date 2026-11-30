@@ -24,6 +24,7 @@ import {
   limit,
   getDocs,
   deleteField,
+  onSnapshot,
 } from "firebase/firestore";
 import { auth, db } from "./firebase";
 
@@ -163,6 +164,16 @@ export async function getUserProfile(uid: string): Promise<UserProfile | null> {
   const snap = await getDoc(doc(db, "users", uid));
   if (!snap.exists()) return null;
   return snap.data() as UserProfile;
+}
+
+export function watchUserProfile(
+  uid: string,
+  onProfile: (profile: UserProfile | null) => void,
+  onError: () => void,
+): () => void {
+  return onSnapshot(doc(db, "users", uid), (snap) => {
+    onProfile(snap.exists() ? snap.data() as UserProfile : null);
+  }, onError);
 }
 
 export async function updateUserProfile(
