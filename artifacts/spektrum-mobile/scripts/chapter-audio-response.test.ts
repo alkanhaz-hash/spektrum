@@ -55,8 +55,8 @@ test("the existing Play profile builds the intended release without automatic su
   const eas = JSON.parse(readFileSync(new URL("../eas.json", import.meta.url), "utf8"));
   const app = JSON.parse(readFileSync(new URL("../app.json", import.meta.url), "utf8"));
   assert.equal(eas.build["play-existing"].env.SPEKTRUM_ANDROID_TARGET, "existing-play");
-  assert.equal(eas.build["play-existing"].env.SPEKTRUM_ANDROID_VERSION_CODE, "29");
+  assert.equal(eas.build["play-existing"].env.SPEKTRUM_ANDROID_VERSION_CODE, "31");
   assert.equal(eas.build["play-existing"].extends, "production");
   assert.equal(eas.build.production.android.buildType, "app-bundle");
-  assert.equal(app.expo.version, "2.0.8");
+  assert.equal(app.expo.version, "2.0.9");
 });
