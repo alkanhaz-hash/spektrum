@@ -1,9 +1,9 @@
 ---
 name: Ücretsiz mobil yayın kapsamı
-description: Jeton ve sesli kitap özelliklerinin sonraki güncellemelere ertelenmesi.
+description: Jetonların gizli kalması ve yeniden istenen sesli kitabın ücretsiz, depolama doğrulamasına bağlı açılması.
 ---
-Mobil Play sürümü şimdilik tamamen ücretsiz ilerlemeli. Jeton, satın alma, ücretli bölüm seçimi ve sesli kitap yükleme/oynatma ekranları gösterilmemeli. Mevcut kayıtlar silinmemeli.
+Jeton, satın alma ve ücretli bölüm akışları gizli ve ücretsiz model dışında kalmalı. Kullanıcı sesli kitap özelliğini yeniden istedi; ses akışı ücretsiz kalmalı ve gerçek depolama erişimi doğrulanmadan açılmamalı.
 
-**Why:** Kullanıcı jeton sistemini ve sesli kitabı ilerleyen güncellemelere bırakmak istediğini açıkça belirtti.
+**Why:** Kullanıcı daha önce jeton ve sesli kitap özelliklerini ertelemişti; 2026-12-01 tarihinde sesli kitap özelliğini yeniden eklemeyi istedi. Firebase Spark erişimi ses dosyası yüklemeyi engelleyebildiği için kodun hazır olması tek başına çalışır yayın anlamına gelmez.
 
-**How to apply:** Yeni mobil sürümlerde bu özellikleri kullanıcı yeniden istemeden açma. Ücretsiz bölüm kaydetme ve yayımlamayı koru; yeniden açmadan önce ödeme ve ses akışlarının hazır olduğunu ayrıca doğrula.
+**How to apply:** Ses özelliğini ücretli/jetonlu yapma. Firebase Storage için Blaze'e geçişi veya başka depolama sağlayıcısına geçişi ayrıca onay almadan yapma. Yükleme, oynatma, erişim kuralları ve gerçek Android arka plan davranışı doğrulanmadan kullanıcıya açma.
