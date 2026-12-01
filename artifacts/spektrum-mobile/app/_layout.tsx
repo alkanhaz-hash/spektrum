@@ -23,6 +23,7 @@ import { useLocale } from "@/contexts/LocaleContext";
 import { useColors } from "@/hooks/useColors";
 import { firebaseInitError } from "@/lib/firebase";
 import { PushRuntime } from "@/components/PushRuntime";
+import ProfileSetupGate from "@/components/ProfileSetupGate";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -85,6 +86,7 @@ function AppShell() {
       <PushRuntime />
       <RootLayoutNav />
       <FirstRunTour />
+      <ProfileSetupGate />
     </>
   );
 }

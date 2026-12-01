@@ -20,7 +20,7 @@ import { useColors } from "@/hooks/useColors";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLocale } from "@/contexts/LocaleContext";
 import { getPublicProfileUrl } from "@/lib/share-links";
-import { getUserProfile, UserProfile } from "@/lib/auth-service";
+import { watchUserProfile, UserProfile } from "@/lib/auth-service";
 import {
   getStoriesByAuthor,
   isFollowing,
@@ -164,6 +164,8 @@ export default function UserProfileScreen() {
   const { user, profile: myProfile } = useAuth();
 
   const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [profileError, setProfileError] = useState("");
+  const [profileLoading, setProfileLoading] = useState(true);
   const [stories, setStories] = useState<Story[]>([]);
   const [bookmarks, setBookmarks] = useState<Story[]>([]);
   const [bookmarksLoading, setBookmarksLoading] = useState(false);
@@ -183,34 +185,43 @@ export default function UserProfileScreen() {
       router.replace("/(tabs)/profile");
       return;
     }
+    let active = true;
+    setLoading(true);
+    setProfile(null);
+    setProfileLoading(true);
+    setProfileError("");
+    const stop = watchUserProfile(id, p => {
+      if (active) { setProfile(p); setProfileLoading(false); setProfileError(""); }
+    }, () => {
+      if (active) { setProfileError("Profil yüklenemedi. Bağlantını kontrol edip tekrar aç."); setProfileLoading(false); setLoading(false); }
+    });
     const load = async () => {
       try {
-        const [p, s] = await Promise.all([
-          getUserProfile(id),
-          getStoriesByAuthor(id, true),
-        ]);
-        setProfile(p);
+        const s = await getStoriesByAuthor(id, true);
+        if (!active) return;
         setStories(s);
         if (user) {
           const [f, bl] = await Promise.all([
             isFollowing(user.uid, id),
             isUserBlocked(user.uid, id),
           ]);
+          if (!active) return;
           setFollowing(f);
           setBlocked(bl);
         }
         setBookmarksLoading(true);
         getBookmarkedStories(id)
-          .then(setBookmarks)
+          .then(result => { if (active) setBookmarks(result); })
           .catch(() => {})
-          .finally(() => setBookmarksLoading(false));
+          .finally(() => { if (active) setBookmarksLoading(false); });
       } catch {
-        /* sessiz */
+        if (active) setProfileError("Profil yüklenemedi. Bağlantını kontrol edip tekrar aç.");
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
     load();
+    return () => { active = false; stop(); };
   }, [id, user, isOwn]);
 
   const handleFollow = async () => {
@@ -221,11 +232,9 @@ export default function UserProfileScreen() {
       if (following) {
         await unfollowUser(user.uid, id);
         setFollowing(false);
-        setProfile((p) => p ? { ...p, followerCount: Math.max(0, (p.followerCount ?? 1) - 1) } : p);
       } else {
         await followUser(user.uid, id);
         setFollowing(true);
-        setProfile((p) => p ? { ...p, followerCount: (p.followerCount ?? 0) + 1 } : p);
         if (myProfile) {
           createNotification({
             recipientId: id,
@@ -314,7 +323,7 @@ export default function UserProfileScreen() {
     }
   };
 
-  if (loading) {
+  if ((loading || profileLoading) && !profileError) {
     return (
       <View style={[s.center, { backgroundColor: colors.background }]}>
         <ActivityIndicator color={colors.primary} size="large" />
@@ -322,11 +331,11 @@ export default function UserProfileScreen() {
     );
   }
 
-  if (!profile) {
+  if (profileError || !profile) {
     return (
       <View style={[s.center, { backgroundColor: colors.background }]}>
         <Feather name="user-x" size={48} color={colors.mutedForeground + "60"} />
-        <Text style={[s.notFoundText, { color: colors.mutedForeground }]}>Kullanıcı bulunamadı</Text>
+        <Text style={[s.notFoundText, { color: colors.mutedForeground }]}>{t(profileError || "Kullanıcı bulunamadı")}</Text>
         <TouchableOpacity style={[s.backBtn, { borderColor: colors.border }]} onPress={() => router.back()}>
           <Text style={[s.backBtnText, { color: colors.foreground }]}>Geri Dön</Text>
         </TouchableOpacity>

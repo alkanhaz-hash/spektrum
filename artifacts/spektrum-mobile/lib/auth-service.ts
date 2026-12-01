@@ -27,6 +27,7 @@ import {
   onSnapshot,
 } from "firebase/firestore";
 import { auth, db } from "./firebase";
+import { validateProfileSetup } from "./profile-setup";
 
 export interface UserProfile {
   uid: string;
@@ -47,6 +48,10 @@ export interface UserProfile {
   accountFrozen?: boolean;
   accountFrozenAt?: unknown;
   nicknameSet?: boolean;
+  birthDate?: string;
+  gender?: string;
+  termsAcceptedAt?: unknown;
+  kvkkNoticeAcknowledgedAt?: unknown;
   jetonBalance?: number;
 }
 
@@ -163,7 +168,7 @@ export async function resetPassword(email: string): Promise<void> {
 export async function getUserProfile(uid: string): Promise<UserProfile | null> {
   const snap = await getDoc(doc(db, "users", uid));
   if (!snap.exists()) return null;
-  return snap.data() as UserProfile;
+  return { ...snap.data(), uid: snap.id } as UserProfile;
 }
 
 export function watchUserProfile(
@@ -172,7 +177,7 @@ export function watchUserProfile(
   onError: () => void,
 ): () => void {
   return onSnapshot(doc(db, "users", uid), (snap) => {
-    onProfile(snap.exists() ? snap.data() as UserProfile : null);
+    onProfile(snap.exists() ? { ...snap.data(), uid: snap.id } as UserProfile : null);
   }, onError);
 }
 
@@ -201,7 +206,7 @@ export async function loginWithGoogleCredential(idToken: string): Promise<User> 
       uid: result.user.uid,
       displayName: result.user.displayName || result.user.email?.split("@")[0] || "Kullanıcı",
       bio: "",
-      avatarUrl: result.user.photoURL || "",
+      avatarUrl: "",
       coverUrl: "",
       genre: "",
       followerCount: 0,
@@ -221,11 +226,28 @@ export async function loginWithGoogleCredential(idToken: string): Promise<User> 
     if (!("storyCount" in data)) patch.storyCount = 0;
     if (!("readCount" in data)) patch.readCount = 0;
     if (!("bio" in data)) patch.bio = "";
-    if (!("avatarUrl" in data)) patch.avatarUrl = result.user.photoURL || "";
+    if (!("avatarUrl" in data)) patch.avatarUrl = "";
     if (!("coverUrl" in data)) patch.coverUrl = "";
     if (Object.keys(patch).length > 0) await updateDoc(userRef, patch);
   }
   return result.user;
+}
+
+export async function completeGoogleProfile(
+  uid: string,
+  details: { displayName: string; birthDate: string; gender: string; termsAccepted: boolean; kvkkAcknowledged: boolean },
+): Promise<void> {
+  if (auth.currentUser?.uid !== uid) throw new Error("Oturum bulunamadı.");
+  validateProfileSetup(details);
+  const displayName = details.displayName.trim();
+  if (await isNicknameTaken(displayName, uid)) throw new Error("Bu takma ad zaten alınmış. Farklı bir isim dene.");
+  // One write: never mark setup complete before all required fields persist.
+  await updateDoc(doc(db, "users", uid), {
+    displayName, birthDate: details.birthDate, gender: details.gender,
+    nicknameSet: true,
+    termsAcceptedAt: serverTimestamp(), termsVersion: "2025-06",
+    kvkkNoticeAcknowledgedAt: serverTimestamp(), kvkkNoticeVersion: "2025-06",
+  });
 }
 
 export async function deleteAccount(password: string): Promise<void> {

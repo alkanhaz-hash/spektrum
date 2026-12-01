@@ -12,7 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { qaErrorMessage } from "@/lib/anonymous-qa";
 import { questionInvitationUrl, shareQuestionInvitation, shareQuestionCard } from "@/lib/qa-sharing";
 import { useAuth } from "@/contexts/AuthContext";
-import { getUserProfile, updateUserProfile, ensureUserProfile, deleteAccount, UserProfile } from "@/lib/auth-service";
+import { watchUserProfile, updateUserProfile, ensureUserProfile, deleteAccount, UserProfile } from "@/lib/auth-service";
 import {
   getStoriesByAuthor, Story,
   listenAnsweredQuestions, listenUnansweredQuestions, sendAnonymousQuestion, answerQuestion, deleteQuestion, AnonymousQuestion,
@@ -519,6 +519,7 @@ export default function ProfilePage() {
   const { toast } = useToast();
   const [messaging, setMessaging] = useState(false);
   const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [profileLoading, setProfileLoading] = useState(true);
   const [stories, setStories] = useState<Story[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -542,22 +543,28 @@ export default function ProfilePage() {
   useEffect(() => {
     if (!uid || authLoading) return;
     setLoading(true);
+    setProfile(null);
+    setProfileLoading(true);
     setError(null);
+    let active = true;
+    const stop = watchUserProfile(uid, p => {
+      if (active) { setProfile(p); setProfileLoading(false); setError(null); }
+    }, err => {
+      if (active) { setError(err.message || "Profil yüklenemedi"); setProfileLoading(false); setLoading(false); }
+    });
     const fetch = async () => {
       try {
-        let p: UserProfile | null = null;
-        if (isOwner && user) p = await ensureUserProfile(user);
-        else p = await getUserProfile(uid);
+        if (isOwner && user) await ensureUserProfile(user);
         const s = await getStoriesByAuthor(uid, !isOwner);
-        setProfile(p);
-        setStories(s);
+        if (active) setStories(s);
       } catch (err: unknown) {
-        setError(err instanceof Error ? err.message : "Profil yüklenemedi");
+        if (active) setError(err instanceof Error ? err.message : "Profil yüklenemedi");
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
     fetch();
+    return () => { active = false; stop(); };
   }, [uid, authLoading, isOwner]);
 
   useEffect(() => {
@@ -582,11 +589,9 @@ export default function ProfilePage() {
       if (following) {
         await unfollowUser(user.uid, uid);
         setFollowing(false);
-        setProfile(p => p ? { ...p, followerCount: Math.max(0, (p.followerCount ?? 1) - 1) } : p);
       } else {
         await followUser(user.uid, uid);
         setFollowing(true);
-        setProfile(p => p ? { ...p, followerCount: (p.followerCount ?? 0) + 1 } : p);
         if (myProfile) {
           createNotification({
             recipientId: uid,
@@ -700,7 +705,7 @@ export default function ProfilePage() {
     await refreshProfile();
   };
 
-  if (loading || authLoading) {
+  if ((loading || profileLoading || authLoading) && !error) {
     return (
       <AppLayout>
         <div className="max-w-3xl mx-auto px-4 py-10 space-y-4">

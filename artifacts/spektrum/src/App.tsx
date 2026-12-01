@@ -110,7 +110,12 @@ function Router() {
 
 function NicknameGate({ children }: { children: React.ReactNode }) {
   const { user, profile } = useAuth();
-  if (user && profile && profile.nicknameSet === false) {
+  const [location] = useLocation();
+  if (location === "/terms" || location === "/kvkk") return <>{children}</>;
+  const googleProfileIncomplete = user?.providerData.some(p => p.providerId === "google.com") && profile && (
+    profile.nicknameSet !== true || !profile.birthDate || !profile.termsAcceptedAt || !profile.kvkkNoticeAcknowledgedAt
+  );
+  if (user && profile && (profile.nicknameSet === false || googleProfileIncomplete)) {
     return (
       <NicknameSetupModal
         uid={user.uid}

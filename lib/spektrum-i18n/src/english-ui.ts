@@ -1,5 +1,12 @@
 /** Application-owned interface copy, never user-authored content. */
 export const englishUi: Record<string, string> = {
+  "Google hesabın doğrulandı. Devam etmek için takma adını ve doğum tarihini belirle.": "Your Google account is verified. Choose your nickname and enter your date of birth to continue.",
+  "Google profil fotoğrafın otomatik eklenmez. İstersen daha sonra profilinden fotoğraf seçebilirsin.": "Your Google photo is not added automatically. You can choose a profile photo later.",
+  "Takma ad 3–30 karakter olmalı.": "Your nickname must be 3–30 characters long.",
+  "Geçerli bir doğum tarihi gir (YYYY-AA-GG).": "Enter a valid date of birth (YYYY-MM-DD).",
+  "Cinsiyet seçimini yap.": "Select a gender option.",
+  "Çıkış yapılamadı. Tekrar dene.": "Could not sign out. Try again.",
+  "Profil yüklenemedi. Bağlantını kontrol edip tekrar aç.": "Could not load the profile. Check your connection and open it again.",
   "Google Play'den indir": "Get it on Google Play",
   "İndir": "Download",
   "Bana anonim soru sor": "Ask me an anonymous question",

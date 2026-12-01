@@ -94,8 +94,9 @@ export function NicknameSetupModal({ uid, onComplete }: Props) {
     }
     setSaving(true);
     try {
-      await updateUserProfile(uid, { displayName: trimmed });
+      if (await isNicknameTaken(trimmed, uid)) throw new Error("Nickname taken");
       await updateDoc(doc(db, "users", uid), {
+        displayName: trimmed,
         nicknameSet: true,
         birthDate,
         gender,

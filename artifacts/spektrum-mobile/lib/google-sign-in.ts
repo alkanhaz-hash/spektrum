@@ -49,6 +49,9 @@ export async function signInWithGoogle() {
   }
   GoogleSignin.configure({ webClientId: webClientId.trim(), offlineAccess: false });
   await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+  // Reset only the provider's cached selection, not the persistent Firebase
+  // session. Each explicit press of the Google button must offer account choice.
+  await GoogleSignin.signOut();
   const response = await GoogleSignin.signIn();
   if (response.type !== "success") {
     throw Object.assign(new Error("Google sign-in did not complete"), { code: "google/cancelled" });

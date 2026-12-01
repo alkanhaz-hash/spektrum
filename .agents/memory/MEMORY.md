@@ -8,3 +8,4 @@
 - [Ücretsiz mobil yayın](free-launch-policy.md) — jeton ve sesli kitap özellikleri kullanıcı yeniden isteyene kadar gizli kalmalı; mevcut veriler silinmemeli.
 - [Firebase yükleme engelleri](firebase-storage-availability.md) — quota-exceeded yalnızca alan doluluğu değildir; faturalandırma ve plan durumunu da kontrol et.
 - [Android Google girişi](android-google-sign-in.md) — sessiz cancelled sonucu gerçek iptal olmayabilir; web başarısı Play girişini doğrulamaz.
+- [Expo önizleme izleyicisi](expo-preview-watchers.md) — test görsellerinin geçici kopya dizinleri Metro izleyicisini düşürebilir; uygulama kaynaklarından ayrı tut.

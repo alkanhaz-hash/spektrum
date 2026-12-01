@@ -22,4 +22,11 @@ config.resolver.nodeModulesPaths = [
   path.resolve(workspaceRoot, "node_modules"),
 ];
 
+// Test evidence is copied through short-lived .copy-* directories. Metro's
+// fallback watcher can crash if one disappears between directory scan/watch.
+config.resolver.blockList = [
+  ...[].concat(config.resolver.blockList ?? []),
+  /[/\\]attached_assets[/\\]testing_screenshot(?:[/\\].*)?$/,
+];
+
 module.exports = config;

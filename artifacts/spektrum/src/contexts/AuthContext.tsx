@@ -32,20 +32,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let lastUid: string | null = null;
+    let generation = 0;
     const unsubAuth = onAuthChange(async (u) => {
+      const currentGeneration = ++generation;
       if (lastUid && lastUid !== u?.uid) {
         try { clearImportRecovery(lastUid); }
         catch { console.warn("Kitap aktarımı için sekme saklama alanı temizlenemedi."); }
       }
       lastUid = u?.uid ?? null;
       setUser(u);
+      setProfile(null);
+      setSnapshotUid(null);
+      setLoading(true);
       if (u) {
         try {
           // Backfill: eksik alanlar ilk girişte tamamlanır
           const initial = await ensureUserProfile(u);
+          if (currentGeneration !== generation) return;
           setProfile(initial);
           setSnapshotUid(u.uid);
         } catch (err) {
+          if (currentGeneration !== generation) return;
           console.error("ensureUserProfile failed:", err);
           setProfile(null);
           setSnapshotUid(null);
@@ -54,9 +61,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setProfile(null);
         setSnapshotUid(null);
       }
-      setLoading(false);
+      if (currentGeneration === generation) setLoading(false);
     });
-    return unsubAuth;
+    return () => { ++generation; unsubAuth(); };
   }, []);
 
   // Kullanıcı oturum açıkken Firestore belgesini canlı dinle.

@@ -15,7 +15,7 @@ import {
   reauthenticateWithCredential,
   reauthenticateWithPopup,
 } from "firebase/auth";
-import { doc, setDoc, getDoc, updateDoc, deleteField, serverTimestamp, collection, query, where, limit, getDocs } from "firebase/firestore";
+import { doc, setDoc, getDoc, updateDoc, deleteField, serverTimestamp, collection, query, where, limit, getDocs, onSnapshot, runTransaction } from "firebase/firestore";
 import { auth, db } from "./firebase";
 
 // Mobil cihaz tespiti (User-Agent tabanlı)
@@ -78,6 +78,8 @@ export interface UserProfile {
   accountFrozenAt?: unknown;
   birthDate?: string;
   gender?: string;
+  termsAcceptedAt?: unknown;
+  kvkkNoticeAcknowledgedAt?: unknown;
   /** false → yeni Google kullanıcısı, takma ad henüz seçilmedi. undefined/true → tamam. */
   nicknameSet?: boolean;
   /** Kullanıcının mevcut jeton bakiyesi. Varsayılan: 0 */
@@ -193,38 +195,12 @@ export async function loginUser(email: string, password: string): Promise<User> 
 }
 
 async function ensureGoogleProfile(user: User): Promise<void> {
-  const userRef = doc(db, "users", user.uid);
-  const snap = await getDoc(userRef);
-  if (!snap.exists()) {
-    await setDoc(userRef, {
-      uid: user.uid,
-      displayName: user.displayName || "Kullanıcı",
-      bio: "",
-      avatarUrl: user.photoURL || "",
-      coverUrl: "",
-      genre: "",
-      followerCount: 0,
-      followingCount: 0,
-      storyCount: 0,
-      readCount: 0,
-      createdAt: serverTimestamp(),
-      role: "user",
-      nicknameSet: false,
-    });
-  } else {
-    // PII temizliği: eski Google profillerinde e-posta kalmış olabilir
-    const data = snap.data();
-    const patch: Record<string, unknown> = {};
-    if ("email" in data) patch.email = deleteField();
-    if ("emailVerified" in data) patch.emailVerified = deleteField();
-    if (Object.keys(patch).length > 0) {
-      await updateDoc(userRef, patch);
-    }
-  }
+  await ensureUserProfile(user);
 }
 
 export async function loginWithGoogle(): Promise<User | null> {
   const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: "select_account" });
   const credential = await signInWithPopup(auth, provider);
   // Askıya alınmış kullanıcılar Google ile de giriş yapabilir; içerik üretimi
   // Firestore kuralları ve istemci kontrolü ile engellenir.
@@ -244,7 +220,17 @@ export async function logoutUser(): Promise<void> {
 export async function getUserProfile(uid: string): Promise<UserProfile | null> {
   const snap = await getDoc(doc(db, "users", uid));
   if (!snap.exists()) return null;
-  return snap.data() as UserProfile;
+  return { ...snap.data(), uid: snap.id } as UserProfile;
+}
+
+export function watchUserProfile(
+  uid: string,
+  onProfile: (profile: UserProfile | null) => void,
+  onError: (error: Error) => void,
+): () => void {
+  return onSnapshot(doc(db, "users", uid), snap => {
+    onProfile(snap.exists() ? { ...snap.data(), uid: snap.id } as UserProfile : null);
+  }, onError);
 }
 
 export async function ensureUserProfile(user: User): Promise<UserProfile> {
@@ -278,19 +264,26 @@ export async function ensureUserProfile(user: User): Promise<UserProfile> {
   }
   // BUG FIX: setDoc sonrası getDoc yapılıyor — serverTimestamp() sentinel değil,
   // Firestore'un çözülmüş gerçek değeri döndürülüyor.
-  await setDoc(userRef, {
-    uid: user.uid,
-    displayName: user.displayName || user.email?.split("@")[0] || "Kullanıcı",
-    bio: "",
-    avatarUrl: user.photoURL || "",
-    coverUrl: "",
-    genre: "",
-    followerCount: 0,
-    followingCount: 0,
-    storyCount: 0,
-    readCount: 0,
-    createdAt: serverTimestamp(),
-    role: "user",
+  // Auth state and popup completion can both initialize a new account.
+  // A transaction prevents the later initializer overwriting a saved profile.
+  const isGoogleUser = user.providerData.some(provider => provider.providerId === "google.com");
+  await runTransaction(db, async transaction => {
+    if ((await transaction.get(userRef)).exists()) return;
+    transaction.set(userRef, {
+      uid: user.uid,
+      displayName: user.displayName || user.email?.split("@")[0] || "Kullanıcı",
+      bio: "",
+      avatarUrl: isGoogleUser ? "" : user.photoURL || "",
+      coverUrl: "",
+      genre: "",
+      followerCount: 0,
+      followingCount: 0,
+      storyCount: 0,
+      readCount: 0,
+      createdAt: serverTimestamp(),
+      role: "user",
+      ...(isGoogleUser ? { nicknameSet: false } : {}),
+    });
   });
   const freshSnap = await getDoc(userRef);
   return freshSnap.data() as UserProfile;
