@@ -5,10 +5,9 @@ import { URL } from "node:url";
 
 const source = (path: string) => readFileSync(new URL(`../app/${path}`, import.meta.url), "utf8");
 
-test("reader and editor expose neither audio playback nor recording upload", () => {
-  for (const path of ["read/[storyId].tsx", "chapter-editor/[storyId].tsx"]) {
-    assert(!source(path).includes("ChapterAudioSection"), path);
-  }
+test("reader exposes audio playback and saved chapters expose upload controls", () => {
+  assert(source("read/[storyId].tsx").includes("ChapterAudioSection"));
+  assert(source("chapter-editor/[storyId].tsx").includes("ChapterAudioSection"));
 });
 
 test("profile does not advertise a wallet and legacy purchase routes return to profile", () => {

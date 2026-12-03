@@ -20,6 +20,7 @@ import { useColors } from "@/hooks/useColors";
 import { useReadingAnalytics } from "@/hooks/useReadingAnalytics";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLocale } from "@/contexts/LocaleContext";
+import ChapterAudioSection from "@/components/ChapterAudioSection";
 import {
   getChapter,
   getChapters,
@@ -422,6 +423,7 @@ export default function ReaderScreen() {
                 {t("Bölümde içerik bulunmuyor.")}
               </Text>
             )}
+            <ChapterAudioSection chapterId={cid} />
           </>
         }
         renderItem={({ item: p, index: i }) => {

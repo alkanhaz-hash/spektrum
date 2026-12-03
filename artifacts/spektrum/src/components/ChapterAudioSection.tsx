@@ -3,7 +3,7 @@ import { Headphones, Play, Pause, RotateCcw, RotateCw, Upload, Trash2, X, Refres
 import { useAuth } from "@/contexts/AuthContext";
 import { useLocale } from "@/contexts/LocaleContext";
 import { useToast } from "@/hooks/use-toast";
-import { getChapterAudio, uploadChapterAudio, removeChapterAudio, type ChapterAudio } from "@/lib/chapter-audio";
+import { getChapterAudioState, uploadChapterAudio, removeChapterAudio, type ChapterAudio } from "@/lib/chapter-audio";
 
 interface Props { chapterId?: string; canManage?: boolean }
 
@@ -11,8 +11,6 @@ const MAX_BYTES = 100 * 1024 * 1024;
 const SPEEDS = [1, 1.25, 1.5, 2] as const;
 const ALLOWED_EXT = /\.(mp3|m4a)$/i;
 const ALLOWED_MIME = ["audio/mpeg", "audio/mp3", "audio/mp4", "audio/x-m4a", "audio/m4a", "audio/aac", ""];
-// Keep author upload controls hidden in the test candidate until Firebase Storage writes are verified.
-const CHAPTER_AUDIO_UPLOAD_ENABLED = false;
 
 function fmtTime(s: number) {
   if (!Number.isFinite(s) || s < 0) s = 0;
@@ -36,14 +34,15 @@ export default function ChapterAudioSection(props: Props) {
 }
 
 function ChapterAudioBody({ chapterId, canManage: requestedCanManage = false }: Props) {
-  const canManage = requestedCanManage && CHAPTER_AUDIO_UPLOAD_ENABLED;
   const { user } = useAuth();
   const { t } = useLocale();
   const { toast } = useToast();
   const uid = user?.uid ?? "guest";
 
   const [audio, setAudio] = useState<ChapterAudio | null>(null);
+  const [serverCanUpload, setServerCanUpload] = useState(false);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const canManage = requestedCanManage && serverCanUpload;
 
   // player
   const elRef = useRef<HTMLAudioElement | null>(null);
@@ -78,12 +77,12 @@ function ChapterAudioBody({ chapterId, canManage: requestedCanManage = false }: 
     if (!chapterId) return;
     setStatus("loading");
     try {
-      const a = await getChapterAudio(chapterId);
+      const state = await getChapterAudioState(chapterId);
       if (signal?.cancelled) return;
-      setAudio(a);
+      setAudio(state.audio); setServerCanUpload(state.canUpload);
       setStatus("ready");
     } catch {
-      if (!signal?.cancelled) setStatus("error");
+      if (!signal?.cancelled) { setServerCanUpload(false); setStatus("error"); }
     }
   }, [chapterId, uid]);
 
@@ -163,7 +162,7 @@ function ChapterAudioBody({ chapterId, canManage: requestedCanManage = false }: 
     setRefreshing(true);
     const keep = pendingSeekRef.current ?? time;
     try {
-      const fresh = await getChapterAudio(chapterId);
+      const fresh = await getChapterAudioState(chapterId).then(state => state.audio);
       if (fresh && audio && fresh.id === audio.id) {
         pendingSeekRef.current = keep;
         if (fresh.playbackUrl === audio.playbackUrl) elRef.current?.load();

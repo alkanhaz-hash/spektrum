@@ -1,5 +1,5 @@
 import { PassThrough, Readable } from "node:stream";
-import { S3Client, DeleteObjectsCommand, GetObjectCommand, ListObjectsV2Command } from "@aws-sdk/client-s3";
+import { S3Client, DeleteObjectCommand, DeleteObjectsCommand, GetObjectCommand, ListObjectsV2Command } from "@aws-sdk/client-s3";
 import { Upload } from "@aws-sdk/lib-storage";
 import { adminBucket } from "./firebase-admin";
 
@@ -95,7 +95,7 @@ export function createR2AudioStore(env: NodeJS.ProcessEnv = process.env): AudioO
       return output;
     },
     async delete(key) {
-      await client.send(new DeleteObjectsCommand({ Bucket: config.bucket, Delete: { Objects: [{ Key: key }], Quiet: true } }));
+      await client.send(new DeleteObjectCommand({ Bucket: config.bucket, Key: key }));
     },
     async deletePrefix(prefix) {
       let continuationToken: string | undefined;
@@ -106,7 +106,10 @@ export function createR2AudioStore(env: NodeJS.ProcessEnv = process.env): AudioO
         }));
         const objects = (listed.Contents ?? []).flatMap(item => item.Key ? [{ Key: item.Key }] : []);
         if (objects.length) {
-          await client.send(new DeleteObjectsCommand({ Bucket: config.bucket, Delete: { Objects: objects, Quiet: true } }));
+          const deletedObjects = await client.send(new DeleteObjectsCommand({ Bucket: config.bucket, Delete: { Objects: objects, Quiet: true } }));
+          if (deletedObjects.Errors?.length) {
+            throw new Error(`R2 failed to delete ${deletedObjects.Errors.length} chapter audio object(s).`);
+          }
           deleted += objects.length;
         }
         continuationToken = listed.IsTruncated ? listed.NextContinuationToken : undefined;

@@ -16,13 +16,20 @@ type AudioServices = {
 };
 export function createChapterAudioRouter(services: AudioServices = {
   auth: adminAuth, db: adminDb, bucket: adminBucket,
-  legacyStorage: createFirebaseAudioStore(), uploadStorage: createR2AudioStore(),
 }) {
 const { auth: adminAuth, db: adminDb } = services;
 const legacyStorage = services.legacyStorage ?? createFirebaseAudioStore(services.bucket);
-const uploadStorage = services.uploadStorage === undefined
-  ? (services.bucket === adminBucket ? createR2AudioStore() : legacyStorage)
-  : services.uploadStorage;
+let attemptedR2Initialization = false;
+let cachedR2Storage: AudioObjectStore | null = null;
+const getUploadStorage = () => {
+  if (services.uploadStorage !== undefined) return services.uploadStorage;
+  if (services.bucket !== adminBucket) return legacyStorage;
+  if (!attemptedR2Initialization) {
+    attemptedR2Initialization = true;
+    try { cachedR2Storage = createR2AudioStore(); } catch { cachedR2Storage = null; }
+  }
+  return cachedR2Storage;
+};
 const router = Router();
 const uploads = new Set<string>();
 type StoredAudio = {
@@ -31,14 +38,12 @@ type StoredAudio = {
 };
 function storeFor(audio: StoredAudio): AudioObjectStore {
   if (audio.storageProvider === "r2") {
-    if (!services.uploadStorage && services.bucket === adminBucket) throw new AudioError(503, "R2 ses depolaması yapılandırılmamış.");
-    if (services.uploadStorage?.provider === "r2") return services.uploadStorage;
-    if (services.uploadStorage === undefined && services.bucket === adminBucket) {
-      const store = createR2AudioStore();
-      if (store) return store;
-      throw new AudioError(503, "R2 ses depolaması yapılandırılmamış.");
-    }
+    const store = getUploadStorage();
+    if (store?.provider === "r2") return store;
     throw new AudioError(503, "R2 ses depolaması kullanılamıyor.");
+  }
+  if (audio.storageProvider !== undefined && audio.storageProvider !== "firebase") {
+    throw new AudioError(403, "Bu ses dosyasına erişim iznin yok.");
   }
   return legacyStorage;
 }
@@ -101,18 +106,20 @@ router.get("/chapter-audio/:chapterId", async (req, res) => {
     const uid = await caller(req);
     await access(id, uid);
     const audio = (await adminDb().collection("chapterAudio").doc(id).get()).data() as StoredAudio | undefined;
-    res.json({ audio: audio ? info(id, audio, uid) : null, canUpload: uploadStorage?.provider === "r2" });
+    res.json({ audio: audio ? info(id, audio, uid) : null, canUpload: getUploadStorage()?.provider === "r2" });
   } catch (e) { fail(req, res, e); }
 });
 router.put("/chapter-audio/:chapterId", async (req, res) => {
   let path: string | undefined;
   let uid = "";
   let locked = false;
+  let uploadStorage: AudioObjectStore | null = null;
   try {
     secret(); // Refuse an upload before accepting bytes if playback cannot be issued.
     uid = await caller(req, true);
     const id = String(req.params.chapterId);
     const { chapter } = await access(id, uid, true);
+    uploadStorage = getUploadStorage();
     const expected = req.headers["if-match"];
     if (typeof expected !== "string") throw new AudioError(428, "Ses bilgisini yenileyip tekrar dene.");
     if (!uploadStorage || uploadStorage.provider !== "r2") throw new AudioError(503, "Ses yüklemek için R2 depolaması henüz etkin değil.");

@@ -26,6 +26,7 @@ import {
   Chapter,
 } from "@/lib/firestore-service";
 import { moderateText } from "@/lib/moderation-service";
+import ChapterAudioSection from "@/components/ChapterAudioSection";
 
 type ModerationStatus = "idle" | "checking" | "approved" | "pending_review" | "rejected";
 
@@ -370,6 +371,9 @@ export default function ChapterEditorScreen() {
           </View>
           {(!chapterId || loadedChapterId) && (
             <View style={{ marginTop: 12 }}>
+              {chapterId && loadedChapterId ? (
+                <ChapterAudioSection chapterId={loadedChapterId} canManage />
+              ) : null}
             </View>
           )}
         </ScrollView>

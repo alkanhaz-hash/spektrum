@@ -6,6 +6,7 @@ import {
   type Query,
 } from "firebase-admin/firestore";
 import { adminAuth, adminBucket, adminDb } from "./firebase-admin";
+import { deleteR2AudioObject, deleteR2AudioPrefixIfConfigured, r2AudioPrefixExistsIfConfigured } from "./chapter-audio-storage";
 import { removeWeeklyVotesForUser } from "./weekly-voting";
 
 const JOB_COLLECTION = "accountDeletionJobs";
@@ -264,9 +265,16 @@ export async function deleteAccountData(uid: string): Promise<AccountDeletionRes
       { field: "narratorId", value: uid },
       ...storyIds.map((storyId) => ({ field: "storyId", value: storyId })),
     ]);
-    progress.firestoreDocuments += await deleteByFields(db, "chapterAudio", [
-      { field: "ownerUid", value: uid },
-    ]);
+    const ownedAudio = await db.collection("chapterAudio").where("ownerUid", "==", uid).get();
+    const r2Audio = ownedAudio.docs.flatMap(doc => {
+      const data = doc.data();
+      return data.storageProvider === "r2" && typeof data.objectPath === "string"
+        && data.objectPath.startsWith(`chapter-audio/${uid}/`)
+        ? [data.objectPath] : [];
+    });
+    await Promise.all(r2Audio.map(deleteR2AudioObject));
+    progress.storageFiles += r2Audio.length;
+    progress.firestoreDocuments += await deleteRefs(db, ownedAudio.docs.map(doc => doc.ref));
 
     const reportedIds = [...storyIds, ...chapterIds, ...commentIds];
     progress.firestoreDocuments += await deleteByFields(db, "reports", [
@@ -394,6 +402,7 @@ export async function deleteAccountData(uid: string): Promise<AccountDeletionRes
       [...directPrefixes, ...relatedPrefixes].map(deleteStoragePrefix),
     );
     progress.storageFiles += storageCounts.reduce((sum, count) => sum + count, 0);
+    progress.storageFiles += await deleteR2AudioPrefixIfConfigured(`chapter-audio/${uid}/`);
 
     const residueChecks = await Promise.all([
       collectMatchingRefs(db, "stories", "authorId", "==", uid),
@@ -429,6 +438,7 @@ export async function deleteAccountData(uid: string): Promise<AccountDeletionRes
     ]);
     const storageResidues = await Promise.all([
       ...directPrefixes.map(storagePrefixExists),
+      r2AudioPrefixExistsIfConfigured(`chapter-audio/${uid}/`),
       ...conversationIds.map((conversationId) =>
         storagePrefixExists(`messages/${conversationId}/${uid}/`),
       ),

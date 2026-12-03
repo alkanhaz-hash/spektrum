@@ -30,8 +30,9 @@ export async function readChapterAudioStateResponse(response: AudioResponse): Pr
       : "Ses yüklenemedi. Tekrar dene.";
     throw Object.assign(new Error(message), { status: response.status });
   }
-  if (!record(data) || !Object.hasOwn(data, "audio") || typeof data.canUpload !== "boolean") throw invalidResponse(response.status);
-  if (data.audio === null) return { audio: null, canUpload: data.canUpload };
+  if (!record(data) || !Object.hasOwn(data, "audio")) throw invalidResponse(response.status);
+  const canUpload = data.canUpload === true;
+  if (data.audio === null) return { audio: null, canUpload };
   const audio = data.audio;
   if (!record(audio) || typeof audio.id !== "string" || !audio.id
       || typeof audio.fileName !== "string" || !audio.fileName
@@ -39,7 +40,7 @@ export async function readChapterAudioStateResponse(response: AudioResponse): Pr
       || typeof audio.playbackUrl !== "string" || !audio.playbackUrl.startsWith("/api/chapter-audio-stream?")) {
     throw invalidResponse(response.status);
   }
-  return { audio: audio as unknown as ChapterAudio, canUpload: data.canUpload };
+  return { audio: audio as unknown as ChapterAudio, canUpload };
 }
 
 export async function readChapterAudioResponse(response: AudioResponse): Promise<ChapterAudio | null> {

@@ -1,4 +1,4 @@
-import { getChapterAudio as fetchAudio, removeChapterAudio as deleteAudio, type ChapterAudio } from "@workspace/api-client-react";
+import { removeChapterAudio as deleteAudio, type ChapterAudio } from "@workspace/api-client-react";
 import { auth } from "./firebase";
 export type { ChapterAudio } from "@workspace/api-client-react";
 export const MAX_AUDIO_BYTES = 100 * 1024 * 1024;
@@ -27,8 +27,8 @@ export async function getChapterAudioState(chapterId: string): Promise<{ audio: 
     });
     const data = await response.json();
     if (!response.ok) throw Object.assign(new Error(data.error ?? "Ses yüklenemedi. Tekrar dene."), { status: response.status });
-    if (typeof data.canUpload !== "boolean" || !("audio" in data)) throw new Error("Ses hizmetinden geçerli yanıt alınamadı.");
-    return { audio: usable(data.audio ?? null), canUpload: data.canUpload };
+    if (!("audio" in data)) throw new Error("Ses hizmetinden geçerli yanıt alınamadı.");
+    return { audio: usable(data.audio ?? null), canUpload: data.canUpload === true };
   }
   catch (e) { return readable(e); }
 }

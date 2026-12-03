@@ -13,10 +13,14 @@ const recording = {
 };
 
 test("a successful explicit null is the normal no-recording state", async () => {
-  assert.equal(await readChapterAudioResponse(json({ audio: null })), null);
+  assert.equal(await readChapterAudioResponse(json({ audio: null, canUpload: false })), null);
+});
+test("an older server response keeps legacy playback compatible and upload disabled", async () => {
+  const { readChapterAudioStateResponse } = await import("../lib/chapter-audio-response");
+  assert.deepEqual(await readChapterAudioStateResponse(json({ audio: recording })), { audio: recording, canUpload: false });
 });
 test("existing audio preserves its signed playback path", async () => {
-  assert.deepEqual(await readChapterAudioResponse(json({ audio: recording })), recording);
+  assert.deepEqual(await readChapterAudioResponse(json({ audio: recording, canUpload: false })), recording);
 });
 test("Metro HTML is an invalid service response, never an absent recording", async () => {
   await assert.rejects(
