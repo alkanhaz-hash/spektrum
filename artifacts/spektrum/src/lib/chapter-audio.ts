@@ -18,7 +18,18 @@ function usable(audio: ChapterAudio | null) {
   return audio ? { ...audio, playbackUrl: new URL(audio.playbackUrl, window.location.origin).href } : null;
 }
 export async function getChapterAudio(chapterId: string): Promise<ChapterAudio | null> {
-  try { return usable((await fetchAudio(chapterId, { headers: await headers() })).audio); }
+  return (await getChapterAudioState(chapterId)).audio;
+}
+export async function getChapterAudioState(chapterId: string): Promise<{ audio: ChapterAudio | null; canUpload: boolean }> {
+  try {
+    const response = await fetch(`/api/chapter-audio/${encodeURIComponent(chapterId)}`, {
+      headers: { ...await headers(), Accept: "application/json" },
+    });
+    const data = await response.json();
+    if (!response.ok) throw Object.assign(new Error(data.error ?? "Ses yüklenemedi. Tekrar dene."), { status: response.status });
+    if (typeof data.canUpload !== "boolean" || !("audio" in data)) throw new Error("Ses hizmetinden geçerli yanıt alınamadı.");
+    return { audio: usable(data.audio ?? null), canUpload: data.canUpload };
+  }
   catch (e) { return readable(e); }
 }
 export async function removeChapterAudio(chapterId: string, previousId: string) {

@@ -1,16 +1,47 @@
 import { Router, type Request, type Response } from "express";
 import { randomUUID } from "node:crypto";
-import { Transform } from "node:stream";
+import { PassThrough, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { adminAuth, adminBucket, adminDb } from "../lib/firebase-admin";
+import { createFirebaseAudioStore, createR2AudioStore, type AudioObjectStore, type AudioStorageProvider } from "../lib/chapter-audio-storage";
 import { AudioError, MAX_AUDIO_BYTES, audioMime, audioRange, audioServiceFailureMessage, canReadAudio, readAudioTicket, signAudioTicket, validAudioHeader, validAudioId } from "../lib/chapter-audio-core";
 
-type AudioServices = { auth: typeof adminAuth; db: typeof adminDb; bucket: typeof adminBucket; signingSecret?: string };
-export function createChapterAudioRouter(services: AudioServices = { auth: adminAuth, db: adminDb, bucket: adminBucket }) {
-const { auth: adminAuth, db: adminDb, bucket: adminBucket } = services;
+type AudioServices = {
+  auth: typeof adminAuth;
+  db: typeof adminDb;
+  bucket: typeof adminBucket;
+  legacyStorage?: AudioObjectStore;
+  uploadStorage?: AudioObjectStore | null;
+  signingSecret?: string;
+};
+export function createChapterAudioRouter(services: AudioServices = {
+  auth: adminAuth, db: adminDb, bucket: adminBucket,
+  legacyStorage: createFirebaseAudioStore(), uploadStorage: createR2AudioStore(),
+}) {
+const { auth: adminAuth, db: adminDb } = services;
+const legacyStorage = services.legacyStorage ?? createFirebaseAudioStore(services.bucket);
+const uploadStorage = services.uploadStorage === undefined
+  ? (services.bucket === adminBucket ? createR2AudioStore() : legacyStorage)
+  : services.uploadStorage;
 const router = Router();
 const uploads = new Set<string>();
-type StoredAudio = { id: string; fileName: string; sizeBytes: number; mime: string; ownerUid: string; objectPath: string };
+type StoredAudio = {
+  id: string; fileName: string; sizeBytes: number; mime: string; ownerUid: string; objectPath: string;
+  storageProvider?: AudioStorageProvider;
+};
+function storeFor(audio: StoredAudio): AudioObjectStore {
+  if (audio.storageProvider === "r2") {
+    if (!services.uploadStorage && services.bucket === adminBucket) throw new AudioError(503, "R2 ses depolaması yapılandırılmamış.");
+    if (services.uploadStorage?.provider === "r2") return services.uploadStorage;
+    if (services.uploadStorage === undefined && services.bucket === adminBucket) {
+      const store = createR2AudioStore();
+      if (store) return store;
+      throw new AudioError(503, "R2 ses depolaması yapılandırılmamış.");
+    }
+    throw new AudioError(503, "R2 ses depolaması kullanılamıyor.");
+  }
+  return legacyStorage;
+}
 function secret() {
   const value = services.signingSecret ?? process.env.SESSION_SECRET;
   if (!value) throw new AudioError(503, "Ses hizmeti yapılandırılmamış.");
@@ -70,7 +101,7 @@ router.get("/chapter-audio/:chapterId", async (req, res) => {
     const uid = await caller(req);
     await access(id, uid);
     const audio = (await adminDb().collection("chapterAudio").doc(id).get()).data() as StoredAudio | undefined;
-    res.json({ audio: audio ? info(id, audio, uid) : null });
+    res.json({ audio: audio ? info(id, audio, uid) : null, canUpload: uploadStorage?.provider === "r2" });
   } catch (e) { fail(req, res, e); }
 });
 router.put("/chapter-audio/:chapterId", async (req, res) => {
@@ -84,6 +115,7 @@ router.put("/chapter-audio/:chapterId", async (req, res) => {
     const { chapter } = await access(id, uid, true);
     const expected = req.headers["if-match"];
     if (typeof expected !== "string") throw new AudioError(428, "Ses bilgisini yenileyip tekrar dene.");
+    if (!uploadStorage || uploadStorage.provider !== "r2") throw new AudioError(503, "Ses yüklemek için R2 depolaması henüz etkin değil.");
     if (uploads.has(uid) || uploads.size >= 100) throw new AudioError(429, "Bir ses yüklemesi zaten sürüyor. Biraz bekle.");
     uploads.add(uid); locked = true;
     const ref = adminDb().collection("chapterAudio").doc(id);
@@ -98,7 +130,6 @@ router.put("/chapter-audio/:chapterId", async (req, res) => {
     if (Number.isFinite(length) && length > MAX_AUDIO_BYTES) throw new AudioError(413, "Ses dosyası en fazla 100 MB olabilir.");
     const version = randomUUID();
     path = `chapter-audio/${uid}/${id}/${version}`;
-    const file = adminBucket().file(path);
     let total = 0;
     let prefix = Buffer.alloc(0);
     let checked = false;
@@ -119,12 +150,16 @@ router.put("/chapter-audio/:chapterId", async (req, res) => {
         done();
       },
     });
-    // Streaming bounds memory; upload has no Firebase download token/public ACL.
+    // Streaming bounds memory; objects stay private and are served only through this API.
     const timeout = setTimeout(() => req.destroy(new Error("Audio upload timeout")), 15 * 60_000);
     try {
-      await pipeline(req, guard, file.createWriteStream({ resumable: false, metadata: { contentType: mime, cacheControl: "private, no-store" } }));
+      const source = new PassThrough();
+      await Promise.all([
+        pipeline(req, guard, source),
+        uploadStorage.upload(path, source, mime),
+      ]);
     } finally { clearTimeout(timeout); }
-    const audio: StoredAudio = { id: version, fileName: name, sizeBytes: total, mime, ownerUid: uid, objectPath: path };
+    const audio: StoredAudio = { id: version, fileName: name, sizeBytes: total, mime, ownerUid: uid, objectPath: path, storageProvider: uploadStorage.provider };
     await adminDb().runTransaction(async tx => {
       const [current, chapterNow, storyNow, userNow] = await Promise.all([
         tx.get(ref), tx.get(adminDb().collection("chapters").doc(id)),
@@ -139,11 +174,11 @@ router.put("/chapter-audio/:chapterId", async (req, res) => {
     });
     path = undefined; // Attached: never delete committed audio in the error cleanup.
     if (before?.objectPath?.startsWith(`chapter-audio/${uid}/${id}/`)) {
-      await adminBucket().file(before.objectPath).delete({ ignoreNotFound: true }).catch(e => req.log.warn({ message: String(e) }, "Old chapter audio cleanup pending"));
+      await storeFor(before).delete(before.objectPath).catch(e => req.log.warn({ message: String(e) }, "Old chapter audio cleanup pending"));
     }
     res.json({ audio: info(id, audio, uid) });
   } catch (e) {
-    if (path) await adminBucket().file(path).delete({ ignoreNotFound: true }).catch(() => {});
+    if (path && uploadStorage) await uploadStorage.delete(path).catch(() => {});
     fail(req, res, e);
   } finally { if (locked) uploads.delete(uid); }
 });
@@ -161,7 +196,7 @@ router.delete("/chapter-audio/:chapterId", async (req, res) => {
     if (!audio.objectPath.startsWith(`chapter-audio/${uid}/${id}/`)) throw new AudioError(403, "Bu bölüme erişim iznin yok.");
     // Delete this immutable version first. A storage failure leaves retryable metadata;
     // a concurrent replacement cannot have its new object or metadata deleted.
-    await adminBucket().file(audio.objectPath).delete({ ignoreNotFound: true });
+    await storeFor(audio).delete(audio.objectPath);
     await adminDb().runTransaction(async tx => {
       const current = await tx.get(ref);
       if (current.data()?.id !== audio.id) throw new AudioError(409, "Bu ses dosyası başka bir oturumda değiştirildi. Yenileyip tekrar dene.");
@@ -185,7 +220,7 @@ router.get("/chapter-audio-stream", async (req, res) => {
     res.setHeader("Content-Length", range ? range.end - range.start + 1 : audio.sizeBytes);
     if (range) { res.status(206); res.setHeader("Content-Range", `bytes ${range.start}-${range.end}/${audio.sizeBytes}`); }
     if (req.method === "HEAD") { res.end(); return; }
-    const stream = adminBucket().file(audio.objectPath).createReadStream(range ?? {});
+    const stream = storeFor(audio).read(audio.objectPath, range);
     res.on("close", () => stream.destroy());
     stream.on("error", e => fail(req, res, e));
     stream.pipe(res);

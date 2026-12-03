@@ -14,7 +14,7 @@ function record(value: unknown): value is Record<string, unknown> {
 }
 
 /** Only an explicit successful { audio: null } means no recording exists. */
-export async function readChapterAudioResponse(response: AudioResponse): Promise<ChapterAudio | null> {
+export async function readChapterAudioStateResponse(response: AudioResponse): Promise<{ audio: ChapterAudio | null; canUpload: boolean }> {
   if (!/\bapplication\/(?:[\w.-]+\+)?json\b/i.test(response.headers.get("content-type") ?? "")) {
     throw invalidResponse(response.status);
   }
@@ -30,8 +30,8 @@ export async function readChapterAudioResponse(response: AudioResponse): Promise
       : "Ses yüklenemedi. Tekrar dene.";
     throw Object.assign(new Error(message), { status: response.status });
   }
-  if (!record(data) || !Object.hasOwn(data, "audio")) throw invalidResponse(response.status);
-  if (data.audio === null) return null;
+  if (!record(data) || !Object.hasOwn(data, "audio") || typeof data.canUpload !== "boolean") throw invalidResponse(response.status);
+  if (data.audio === null) return { audio: null, canUpload: data.canUpload };
   const audio = data.audio;
   if (!record(audio) || typeof audio.id !== "string" || !audio.id
       || typeof audio.fileName !== "string" || !audio.fileName
@@ -39,5 +39,9 @@ export async function readChapterAudioResponse(response: AudioResponse): Promise
       || typeof audio.playbackUrl !== "string" || !audio.playbackUrl.startsWith("/api/chapter-audio-stream?")) {
     throw invalidResponse(response.status);
   }
-  return audio as unknown as ChapterAudio;
+  return { audio: audio as unknown as ChapterAudio, canUpload: data.canUpload };
+}
+
+export async function readChapterAudioResponse(response: AudioResponse): Promise<ChapterAudio | null> {
+  return (await readChapterAudioStateResponse(response)).audio;
 }
