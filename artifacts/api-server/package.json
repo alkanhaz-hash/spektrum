@@ -12,9 +12,11 @@
     "test:audio": "tsx --test scripts/chapter-audio.test.ts"
   },
   "dependencies": {
-    "@workspace/push-notifications": "workspace:*",
+    "@aws-sdk/client-s3": "^3.1183.0",
+    "@aws-sdk/lib-storage": "^3.1183.0",
     "@workspace/api-zod": "workspace:*",
     "@workspace/db": "workspace:*",
+    "@workspace/push-notifications": "workspace:*",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "drizzle-orm": "catalog:",
