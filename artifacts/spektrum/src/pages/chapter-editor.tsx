@@ -7,14 +7,14 @@ import { z } from "zod";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ChevronLeft, AlertTriangle, CheckCircle, Clock,
-  Mic, MicOff, Info, ShieldOff, Coins, Lock, Unlock
+  Mic, MicOff, Info, ShieldOff
 } from "lucide-react";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/contexts/AuthContext";
-import { createChapter, getChapter, getStory, updateChapter, updateChapterStatus, updateStory, getChaptersByStory, Chapter } from "@/lib/firestore-service";
-import { moderateText } from "@/lib/moderation-service";
+import { createChapter, getChapter, updateChapter, getChaptersByStory, Chapter } from "@/lib/firestore-service";
+import { publishChapterContent } from "@/lib/moderation-service";
 import { useToast } from "@/hooks/use-toast";
 import { Link } from "wouter";
 import ChapterAudioSection from "@/components/ChapterAudioSection";
@@ -206,11 +206,10 @@ export default function ChapterEditorPage() {
   const [chapter, setChapter] = useState<Chapter | null>(null);
   const [loading, setLoading] = useState(chapterId !== "new");
   const [saving, setSaving] = useState(false);
+  const [audioPending, setAudioPending] = useState(false);
   const [moderationStatus, setModerationStatus] = useState<ModerationStatus>("idle");
   const [moderationReason, setModerationReason] = useState<string | null>(null);
   const [nextOrder, setNextOrder] = useState(1);
-  const [isPaid, setIsPaid] = useState(false);
-  const [storyLanguage, setStoryLanguage] = useState<"tr" | "en">("tr");
 
   const form = useForm<FormData>({
     resolver: zodResolver(schema),
@@ -219,9 +218,6 @@ export default function ChapterEditorPage() {
 
   useEffect(() => {
     if (!user) { setLocation("/auth"); return; }
-    getStory(storyId)
-      .then(story => setStoryLanguage(story?.contentLanguage ?? "tr"))
-      .catch(() => setStoryLanguage("tr"));
     if (chapterId === "new") {
       getChaptersByStory(storyId)
         .then(chs => { setNextOrder(chs.length + 1); setLoading(false); })
@@ -230,7 +226,7 @@ export default function ChapterEditorPage() {
     }
     getChapter(chapterId)
       .then(ch => {
-        if (ch) { setChapter(ch); form.reset({ title: ch.title, content: ch.content }); setIsPaid(ch.isPaid ?? false); }
+        if (ch) { setChapter(ch); form.reset({ title: ch.title, content: ch.content }); }
         setLoading(false);
       })
       .catch(() => setLoading(false));
@@ -240,10 +236,10 @@ export default function ChapterEditorPage() {
   const titleVal = form.watch("title");
   const hasTextChanges = form.formState.isDirty;
   const wordCount = useMemo(() => contentVal.split(/\s+/).filter(Boolean).length, [contentVal]);
-  const chapterPrice = useMemo(() => isPaid ? Math.max(1, Math.ceil(wordCount / 500)) : 0, [isPaid, wordCount]);
 
   const [autoSaveLabel, setAutoSaveLabel] = useState<"saved" | "saving" | null>(null);
   const autoSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const autoSaveInFlight = useRef<Promise<void> | null>(null);
   // Yayınla tıklandıktan sonra auto-save'i engelle (race condition: auto-save "draft" yazmasın)
   const publishedRef = useRef(false);
 
@@ -254,11 +250,15 @@ export default function ChapterEditorPage() {
       if (publishedRef.current) return; // Yayınlandıysa auto-save çalışmasın
       setAutoSaveLabel("saving");
       try {
-        await updateChapter(chapterId, { title: titleVal, content: contentVal, status: "draft", wordCount });
+        const write = updateChapter(chapterId, { title: titleVal, content: contentVal, status: "draft", wordCount });
+        autoSaveInFlight.current = write;
+        await write;
         setAutoSaveLabel("saved");
         setTimeout(() => setAutoSaveLabel(null), 2500);
       } catch {
         setAutoSaveLabel(null);
+      } finally {
+        autoSaveInFlight.current = null;
       }
     }, 3000);
     return () => { if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current); };
@@ -275,12 +275,12 @@ export default function ChapterEditorPage() {
       if (chapterId === "new") {
         const newId = await createChapter({
           storyId, title: data.title, content: data.content, order: nextOrder,
-          wordCount, status: "draft", isPaid, price: isPaid ? chapterPrice : undefined,
+          wordCount, status: "draft", isPaid: false, price: 0,
         });
         toast({ title: "Taslak kaydedildi" });
         setLocation(`/write/${storyId}/chapter/${newId}`);
       } else {
-        await updateChapter(chapterId, { title: data.title, content: data.content, status: "draft", wordCount, isPaid, price: isPaid ? chapterPrice : undefined });
+        await updateChapter(chapterId, { title: data.title, content: data.content, status: "draft", wordCount, isPaid: false, price: 0 });
         toast({ title: "Taslak güncellendi" });
       }
     } catch {
@@ -291,6 +291,10 @@ export default function ChapterEditorPage() {
   };
 
   const publishChapter = async (data: FormData) => {
+    if (audioPending) {
+      toast({ title: "Ses yüklemesi tamamlanmadı", description: "Önce sesi yükle veya seçilen kayıttan vazgeç." });
+      return;
+    }
     // Auto-save timer'ı hemen iptal et — "draft" override'ı engelle
     if (autoSaveTimer.current) { clearTimeout(autoSaveTimer.current); autoSaveTimer.current = null; }
     publishedRef.current = true;
@@ -299,9 +303,15 @@ export default function ChapterEditorPage() {
     setModerationReason(null);
 
     try {
-      const result = await moderateText(data.content, storyLanguage);
+      // A draft write already sent to Firestore must finish before the server publishes.
+      await autoSaveInFlight.current?.catch(() => {});
+      const result = await publishChapterContent({
+        storyId, chapterId: chapterId === "new" ? undefined : chapterId,
+        title: data.title, content: data.content, order: nextOrder,
+      });
 
       if (result.action === "rejected") {
+        publishedRef.current = false;
         setModerationStatus("rejected");
         setModerationReason(result.reason);
         toast({ title: "Yayınlanamadı", description: result.reason || "İçerik uyumsuz bulundu.", variant: "destructive" });
@@ -314,36 +324,15 @@ export default function ChapterEditorPage() {
       setModerationStatus(chapterStatus === "published" ? "approved" : "pending_review");
       setModerationReason(result.reason);
 
-      if (chapterId === "new") {
-        await createChapter({
-          storyId, title: data.title, content: data.content, order: nextOrder,
-          wordCount, status: chapterStatus, isPaid, price: isPaid ? chapterPrice : undefined,
-          ...(result.categories.length ? { moderationCategories: result.categories } : {}),
-        });
-      } else {
-        await updateChapter(chapterId, {
-          title: data.title,
-          content: data.content,
-          status: chapterStatus,
-          wordCount,
-          isPaid,
-          price: isPaid ? chapterPrice : undefined,
-          ...(result.categories.length ? { moderationCategories: result.categories } : {}),
-        });
-      }
-
-      // Her iki durumda da hikayeyi "published" yap — moderasyonda bile
-      // hikaye discover feed'de chapterCount>0 ile zaten görünür.
-      updateStory(storyId, { status: "published" }).catch(() => {});
-
       if (chapterStatus === "published") {
         toast({ title: "Bölüm yayınlandı! 🎉", description: "İçerik onaylandı ve okuyucularla paylaşıldı." });
       } else {
         toast({ title: "Moderatör incelemesine gönderildi", description: "Bölüm onaylanınca yayınlanacak." });
       }
       setTimeout(() => setLocation(`/write/${storyId}`), 1500);
-    } catch {
-      toast({ title: "Hata", description: "Yayınlama sırasında bir sorun oluştu.", variant: "destructive" });
+    } catch (error) {
+      publishedRef.current = false;
+      toast({ title: "Hata", description: error instanceof Error ? error.message : "Yayınlama sırasında bir sorun oluştu.", variant: "destructive" });
       setModerationStatus("idle");
     } finally {
       setSaving(false);
@@ -472,49 +461,22 @@ export default function ChapterEditorPage() {
                 )}
               </AnimatePresence>
 
-              {/* Ücretli / Ücretsiz seçimi */}
-              <div className="rounded-xl border border-border p-4 space-y-3">
-                <p className="text-sm font-medium">Bölüm Erişim Türü</p>
-                <div className="flex items-center gap-2">
-                  <button type="button"
-                    onClick={() => setIsPaid(false)}
-                    className={`flex items-center gap-2 px-4 py-2 rounded-lg border text-sm transition-all ${
-                      !isPaid ? "border-primary bg-primary/10 text-primary font-semibold" : "border-border text-muted-foreground hover:border-primary/40"
-                    }`}>
-                    <Unlock className="w-4 h-4" /> Ücretsiz
-                  </button>
-                  <button type="button"
-                    onClick={() => setIsPaid(true)}
-                    className={`flex items-center gap-2 px-4 py-2 rounded-lg border text-sm transition-all ${
-                      isPaid ? "border-amber-500 bg-amber-500/10 text-amber-400 font-semibold" : "border-border text-muted-foreground hover:border-amber-500/40"
-                    }`}>
-                    <Lock className="w-4 h-4" /> Ücretli
-                  </button>
-                </div>
-                {isPaid && (
-                  <div className="flex items-center gap-2 text-sm text-amber-400 bg-amber-500/10 rounded-lg px-3 py-2">
-                    <Coins className="w-4 h-4 shrink-0" />
-                    <span>Bu bölümü okumak için <strong>{chapterPrice} jeton</strong> gerekir
-                      <span className="text-muted-foreground ml-1">(her 500 kelime = 1 jeton)</span>
-                    </span>
-                  </div>
-                )}
-              </div>
-
               {/* Sesli bölüm */}
               <ChapterAudioSection
                 chapterId={chapterId !== "new" && chapter ? chapter.id : undefined}
-                canManage={chapterId !== "new" && !!chapter}
+                canManage
+                onPendingChange={setAudioPending}
               />
+              {audioPending && <p role="status" className="text-sm text-primary">Yayınlamadan önce ses kaydını bitirip yükle veya seçimden vazgeç.</p>}
 
               {/* Aksiyon butonları */}
               <div className="flex items-center gap-3 pt-2">
-                <button type="button" onClick={saveDraft} disabled={saving}
+                <button type="button" onClick={saveDraft} disabled={saving || audioPending}
                   className="px-5 py-2.5 rounded-xl border border-border hover:border-primary/50 text-sm transition-colors disabled:opacity-60"
                   data-testid="button-save-draft">
                   Taslak Kaydet
                 </button>
-                <button type="submit" disabled={saving}
+                <button type="submit" disabled={saving || audioPending}
                   className="px-6 py-2.5 rounded-xl bg-primary text-primary-foreground font-semibold text-sm hover:bg-primary/90 transition-all hover:shadow-[0_0_16px_hsl(var(--primary)/0.35)] disabled:opacity-60"
                   data-testid="button-publish-chapter">
                   {saving ? "İşleniyor..." : "Yayınla"}

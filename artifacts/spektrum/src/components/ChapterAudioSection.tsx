@@ -4,13 +4,12 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useLocale } from "@/contexts/LocaleContext";
 import { useToast } from "@/hooks/use-toast";
 import { getChapterAudioState, uploadChapterAudio, removeChapterAudio, type ChapterAudio } from "@/lib/chapter-audio";
+import { copyAudioFile } from "@/lib/audio-file";
+import { useAudioRecorder } from "@/hooks/use-audio-recorder";
 
-interface Props { chapterId?: string; canManage?: boolean }
+interface Props { chapterId?: string; canManage?: boolean; onPendingChange?: (pending: boolean) => void }
 
-const MAX_BYTES = 100 * 1024 * 1024;
 const SPEEDS = [1, 1.25, 1.5, 2] as const;
-const ALLOWED_EXT = /\.(mp3|m4a)$/i;
-const ALLOWED_MIME = ["audio/mpeg", "audio/mp3", "audio/mp4", "audio/x-m4a", "audio/m4a", "audio/aac", ""];
 
 function fmtTime(s: number) {
   if (!Number.isFinite(s) || s < 0) s = 0;
@@ -33,7 +32,7 @@ export default function ChapterAudioSection(props: Props) {
   return <ChapterAudioBody key={`${user?.uid ?? "guest"}:${props.chapterId ?? "new"}`} {...props} />;
 }
 
-function ChapterAudioBody({ chapterId, canManage: requestedCanManage = false }: Props) {
+function ChapterAudioBody({ chapterId, canManage: requestedCanManage = false, onPendingChange }: Props) {
   const { user } = useAuth();
   const { t } = useLocale();
   const { toast } = useToast();
@@ -68,6 +67,12 @@ function ChapterAudioBody({ chapterId, canManage: requestedCanManage = false }: 
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [manageError, setManageError] = useState<string | null>(null);
+  const [readingFile, setReadingFile] = useState(false);
+  const acceptFile = (file: File) => { setPendingFile(file); setRights(false); setConfirmRemove(false); setManageError(null); };
+  const recorder = useAudioRecorder(acceptFile, setManageError);
+  useEffect(() => {
+    onPendingChange?.(!!pendingFile || readingFile || recorder.recording || progress !== null);
+  }, [pendingFile, readingFile, recorder.recording, progress, onPendingChange]);
 
   const storageKey = audio && chapterId ? `spektrum:audio-pos:${uid}:${chapterId}:${audio.id}` : null;
   const storageKeyRef = useRef(storageKey);
@@ -177,13 +182,15 @@ function ChapterAudioBody({ chapterId, canManage: requestedCanManage = false }: 
   };
 
   // ── manage ──
-  const pickFile = (e: ChangeEvent<HTMLInputElement>) => {
-    const f = e.target.files?.[0]; e.target.value = "";
+   const pickFile = async (e: ChangeEvent<HTMLInputElement>) => {
+    const input = e.currentTarget;
+    const f = input.files?.[0];
     setManageError(null);
     if (!f) return;
-    if (!ALLOWED_EXT.test(f.name) || !ALLOWED_MIME.includes(f.type)) { setManageError(t("Yalnızca MP3 veya M4A dosyaları yüklenebilir.")); return; }
-    if (f.size > MAX_BYTES) { setManageError(t("Dosya 100 MB sınırını aşıyor.")); return; }
-    setPendingFile(f); setRights(false); setConfirmRemove(false);
+    setReadingFile(true);
+    try { acceptFile(await copyAudioFile(f)); }
+    catch (error) { setManageError(error instanceof Error ? error.message : "Dosya okunamadı."); }
+    finally { input.value = ""; setReadingFile(false); }
   };
 
   const doUpload = async () => {
@@ -198,7 +205,7 @@ function ChapterAudioBody({ chapterId, canManage: requestedCanManage = false }: 
     } catch (e) {
       if (isAbort(e) || ctrl.signal.aborted) { setManageError(t("Yükleme iptal edildi.")); void load(); }
       else if (isConflict(e)) { setManageError(t("Ses başka bir yerde değiştirilmiş. Güncel hali yüklendi; lütfen kontrol edip tekrar dene.")); setRights(false); load(); }
-      else { setManageError(t(e instanceof Error ? e.message : "Yükleme sonucu doğrulanamadı. Güncel sesi kontrol et.")); void load(); }
+      else { setManageError(t(e instanceof Error ? e.message : "Yükleme sonucu doğrulanamadı. Güncel sesi kontrol et.")); }
     } finally { setProgress(null); abortRef.current = null; }
   };
 
@@ -219,7 +226,7 @@ function ChapterAudioBody({ chapterId, canManage: requestedCanManage = false }: 
   };
 
   // ── render ──
-  if (!chapterId && !canManage) return null;
+  if (!chapterId && !requestedCanManage) return null;
 
   if (!chapterId) {
     return (
@@ -345,13 +352,21 @@ function ChapterAudioBody({ chapterId, canManage: requestedCanManage = false }: 
             <p className="text-xs text-muted-foreground pt-3" data-testid="text-audio-empty">{t("Bu bölüm için henüz ses dosyası yok.")}</p>
           )}
           <p className="text-xs text-muted-foreground flex items-center gap-1 pt-2">
-            <Info className="w-3 h-3 shrink-0" /> {t("Hazır bir MP3 veya M4A dosyası yükle (en fazla 100 MB).")}
+            <Info className="w-3 h-3 shrink-0" /> {t("MP3, M4A veya WebM yükle ya da burada ses kaydet (en fazla 100 MB).")}
           </p>
-          <input ref={fileInputRef} type="file" accept=".mp3,.m4a,audio/mpeg,audio/mp4,audio/x-m4a" className="hidden" onChange={pickFile} data-testid="input-audio-file" />
+          <input ref={fileInputRef} type="file" accept=".mp3,.m4a,.webm,audio/mpeg,audio/mp4,audio/x-m4a,audio/webm" className="hidden" onChange={pickFile} data-testid="input-audio-file" />
+          <button type="button" disabled={uploading || readingFile || removing}
+            onClick={() => recorder.recording ? recorder.stop() : recorder.start()}
+            className="px-4 py-2 rounded-xl border border-primary text-primary text-sm"
+            data-testid="button-audio-record">
+            {recorder.recording ? t("Kaydı bitir") : t("Ses kaydet")}
+          </button>
+          {recorder.recording && <p role="status" className="text-sm text-primary">{t("Kayıt sürüyor. Bitirince önizlemesini göreceksin.")}</p>}
+          {readingFile && <p role="status" className="text-sm">{t("Ses dosyası hazırlanıyor…")}</p>}
 
           {!pendingFile && !uploading && !confirmRemove && (
             <div className="flex items-center gap-2 flex-wrap">
-              <button type="button" onClick={() => fileInputRef.current?.click()} disabled={removing}
+              <button type="button" onClick={() => fileInputRef.current?.click()} disabled={removing || readingFile || recorder.recording}
                 className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium border bg-card border-border hover:border-primary/50 hover:text-primary transition-all" data-testid="button-audio-choose">
                 <Upload className="w-4 h-4" /> {audio ? t("Dosyayı değiştir") : t("Ses dosyası seç")}
               </button>
@@ -371,6 +386,8 @@ function ChapterAudioBody({ chapterId, canManage: requestedCanManage = false }: 
                 <span className="truncate flex-1" data-testid="text-audio-pending-name">{pendingFile.name}</span>
                 <span className="text-xs text-muted-foreground tabular-nums">{fmtSize(pendingFile.size)}</span>
               </div>
+              <PendingAudioPreview file={pendingFile} />
+              <p className="text-xs text-muted-foreground">{t("Önce telif onayını işaretleyip Yükle’ye bas. Ses yüklemesi, bölüm metnini yayınlamaktan ayrıdır.")}</p>
               {audio && (
                 <p className="text-xs text-amber-600 dark:text-amber-400 flex items-start gap-1.5" data-testid="text-audio-replace-warning">
                   <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px" /> {t("Mevcut ses, yükleme başarıyla tamamlandığında yenisiyle değiştirilecek.")}
@@ -395,7 +412,7 @@ function ChapterAudioBody({ chapterId, canManage: requestedCanManage = false }: 
                 </div>
               ) : (
                 <div className="flex items-center gap-2">
-                  <button type="button" onClick={doUpload} disabled={!rights}
+                  <button type="button" onClick={doUpload} disabled={!rights || recorder.recording}
                     className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 disabled:opacity-50" data-testid="button-audio-upload">
                     {t("Yükle")}
                   </button>
@@ -426,7 +443,7 @@ function ChapterAudioBody({ chapterId, canManage: requestedCanManage = false }: 
           )}
 
           {manageError && (
-            <p className="text-xs text-red-400 flex items-start gap-1.5" data-testid="status-audio-manage-error">
+            <p role="alert" className="text-sm text-red-600 flex items-start gap-1.5" data-testid="status-audio-manage-error">
               <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px" /> {manageError}
             </p>
           )}
@@ -434,4 +451,14 @@ function ChapterAudioBody({ chapterId, canManage: requestedCanManage = false }: 
       )}
     </section>
   );
+}
+
+function PendingAudioPreview({ file }: { file: File }) {
+  const [url, setUrl] = useState("");
+  useEffect(() => {
+    const next = URL.createObjectURL(file);
+    setUrl(next);
+    return () => URL.revokeObjectURL(next);
+  }, [file]);
+  return url ? <audio controls src={url} className="w-full" aria-label="Yüklenecek sesin önizlemesi" /> : null;
 }

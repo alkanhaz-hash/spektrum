@@ -23,3 +23,18 @@ export async function moderateText(text: string, language = "tr"): Promise<Moder
   if (!res.ok) throw new Error("Moderasyon servisi yanıt vermedi");
   return res.json();
 }
+
+export async function publishChapterContent(input: {
+  storyId: string; chapterId?: string; title: string; content: string; order: number;
+}): Promise<ModerationResult & { chapterId: string }> {
+  const { auth } = await import("./firebase");
+  if (!auth.currentUser) throw new Error("Yayınlamak için giriş yapmalısın.");
+  const response = await fetch("/api/chapters/publish", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${await auth.currentUser.getIdToken()}` },
+    body: JSON.stringify(input),
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error ?? "Bölüm yayınlanamadı.");
+  return data;
+}

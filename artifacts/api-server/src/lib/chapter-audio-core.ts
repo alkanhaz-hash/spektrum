@@ -33,12 +33,14 @@ export function readAudioTicket(ticket: string, secret: string, now = Date.now()
 export function validAudioId(id: unknown): id is string {
   return typeof id === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(id);
 }
-export function audioMime(name: string, mime: string): "audio/mpeg" | "audio/mp4" {
+export function audioMime(name: string, mime: string): "audio/mpeg" | "audio/mp4" | "audio/webm" {
   if (/\.mp3$/i.test(name) && mime === "audio/mpeg") return "audio/mpeg";
   if (/\.m4a$/i.test(name) && ["audio/mp4", "audio/x-m4a", "audio/m4a"].includes(mime)) return "audio/mp4";
-  throw new AudioError(415, "Yalnızca MP3 veya M4A ses dosyası yükleyebilirsin.");
+  if (/\.webm$/i.test(name) && mime === "audio/webm") return "audio/webm";
+  throw new AudioError(415, "Yalnızca MP3, M4A veya WebM ses dosyası yükleyebilirsin.");
 }
 export function validAudioHeader(bytes: Buffer, mime: string) {
+  if (mime === "audio/webm") return bytes.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3]));
   return mime === "audio/mpeg"
     ? bytes.subarray(0, 3).toString() === "ID3" || (bytes[0] === 0xff && (bytes[1]! & 0xe0) === 0xe0)
     : bytes.subarray(4, 8).toString() === "ftyp";

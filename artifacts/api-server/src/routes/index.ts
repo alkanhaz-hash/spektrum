@@ -10,6 +10,7 @@ import weeklyVotingRouter from "./weekly-voting";
 import readingAnalyticsRouter from "./reading-analytics";
 import chapterAudioRouter from "./chapter-audio";
 import profileMediaRouter from "./profile-media";
+import chapterPublishRouter from "./chapter-publish";
 
 const router: IRouter = Router();
 router.use(pushRouter);
@@ -24,5 +25,6 @@ router.use(weeklyVotingRouter);
 router.use(readingAnalyticsRouter);
 router.use(chapterAudioRouter);
 router.use(profileMediaRouter);
+router.use(chapterPublishRouter);
 
 export default router;

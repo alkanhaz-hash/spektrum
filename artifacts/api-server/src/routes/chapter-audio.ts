@@ -147,7 +147,7 @@ router.put("/chapter-audio/:chapterId", async (req, res) => {
         if (!checked) {
           prefix = Buffer.concat([prefix, chunk]);
           if (prefix.length < 12) return done();
-          if (!validAudioHeader(prefix, mime)) return done(new AudioError(415, "Yalnızca MP3 veya M4A ses dosyası yükleyebilirsin."));
+          if (!validAudioHeader(prefix, mime)) return done(new AudioError(415, "Yalnızca MP3, M4A veya WebM ses dosyası yükleyebilirsin."));
           checked = true;
           done(null, prefix); prefix = Buffer.alloc(0);
         } else done(null, chunk);

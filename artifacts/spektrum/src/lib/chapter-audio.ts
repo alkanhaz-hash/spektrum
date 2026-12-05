@@ -37,7 +37,7 @@ export async function removeChapterAudio(chapterId: string, previousId: string) 
   catch (e) { readable(e); }
 }
 export async function uploadChapterAudio(chapterId: string, file: File, previousId: string | null, onProgress?: (percent: number) => void, signal?: AbortSignal): Promise<ChapterAudio> {
-  if (!/\.(mp3|m4a)$/i.test(file.name)) throw new Error("Yalnızca MP3 veya M4A ses dosyası yükleyebilirsin.");
+  if (!/\.(mp3|m4a|webm)$/i.test(file.name)) throw new Error("Yalnızca MP3, M4A veya WebM ses dosyası yükleyebilirsin.");
   if (!file.size || file.size > MAX_AUDIO_BYTES) throw new Error("Ses dosyası en fazla 100 MB olabilir.");
   const authHeaders = await headers(true);
   return new Promise((resolve, reject) => {
@@ -50,7 +50,7 @@ export async function uploadChapterAudio(chapterId: string, file: File, previous
     for (const [key, value] of Object.entries(authHeaders)) xhr.setRequestHeader(key, value);
     xhr.setRequestHeader("If-Match", previousId ?? "none");
     xhr.setRequestHeader("X-Audio-Name", encodeURIComponent(file.name));
-    xhr.setRequestHeader("Content-Type", /\.mp3$/i.test(file.name) ? "audio/mpeg" : "audio/mp4");
+    xhr.setRequestHeader("Content-Type", /\.mp3$/i.test(file.name) ? "audio/mpeg" : /\.webm$/i.test(file.name) ? "audio/webm" : "audio/mp4");
     xhr.upload.onprogress = e => { if (e.lengthComputable) onProgress?.(Math.round(e.loaded / e.total * 100)); };
     xhr.onloadend = () => signal?.removeEventListener("abort", abort);
     xhr.onload = () => {

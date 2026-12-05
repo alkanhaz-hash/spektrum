@@ -1,0 +1,68 @@
+import { Router } from "express";
+import { FieldValue } from "firebase-admin/firestore";
+import { adminAuth, adminDb } from "../lib/firebase-admin";
+import { validAudioId } from "../lib/chapter-audio-core";
+import { moderateTextContent } from "./moderation";
+
+export function createChapterPublishRouter(services = { auth: adminAuth, db: adminDb }) {
+  const router = Router();
+  router.post("/chapters/publish", async (req, res) => {
+    try {
+      const bearer = req.headers.authorization;
+      if (!bearer?.startsWith("Bearer ")) { res.status(401).json({ error: "Yayınlamak için giriş yapmalısın." }); return; }
+      let uid: string;
+      try {
+        const token = await services.auth().verifyIdToken(bearer.slice(7), true);
+        if (token.accountDeletionPending || token.firebase?.sign_in_provider === "anonymous") throw new Error("inactive");
+        uid = token.uid;
+      } catch { res.status(401).json({ error: "Oturumunu yenileyip tekrar dene." }); return; }
+      const { storyId, chapterId, title, content, order } = req.body ?? {};
+      if (!validAudioId(storyId) || (chapterId != null && !validAudioId(chapterId))
+        || typeof title !== "string" || !title.trim() || title.length > 200
+        || typeof content !== "string" || content.trim().length < 50 || content.length > 500_000) {
+        res.status(400).json({ error: "Geçerli bir başlık ve en az 50 karakterlik bölüm metni gerekli." }); return;
+      }
+      const db = services.db();
+      const storyRef = db.collection("stories").doc(storyId);
+      const chapterRef = chapterId ? db.collection("chapters").doc(chapterId) : db.collection("chapters").doc();
+      const outcome = await db.runTransaction(async tx => {
+        const [profileSnap, storySnap, chapterSnap] = await Promise.all([
+          tx.get(db.collection("users").doc(uid)), tx.get(storyRef), tx.get(chapterRef),
+        ]);
+        const profile = profileSnap.data(), story = storySnap.data(), chapter = chapterSnap.data();
+        if (!profile || profile.banned || profile.isBanned || profile.isFrozen || profile.accountDeletionPending
+          || !story || story.authorId !== uid || (chapterId && (!chapter || chapter.storyId !== storyId))) {
+          return { denied: true as const };
+        }
+        // The server, never the client, decides publication status.
+        const moderation = moderateTextContent(content, story.contentLanguage ?? "tr");
+        if (moderation.action === "rejected") return { denied: false as const, ...moderation };
+        const status = moderation.action === "approved" ? "published" : "pending_review";
+        tx.set(chapterRef, {
+          title: title.trim(), content, storyId, status,
+          wordCount: content.trim().split(/\s+/).length,
+          isPaid: false, price: 0, moderationCategories: moderation.categories,
+          updatedAt: FieldValue.serverTimestamp(),
+          ...(!chapterSnap.exists ? {
+            order: Number.isSafeInteger(order) && order > 0 ? order : 1,
+            readCount: 0, createdAt: FieldValue.serverTimestamp(),
+          } : {}),
+        }, { merge: true });
+        tx.update(storyRef, {
+          status: "published", updatedAt: FieldValue.serverTimestamp(),
+          ...(!chapterSnap.exists ? { chapterCount: FieldValue.increment(1) } : {}),
+        });
+        return { denied: false as const, ...moderation };
+      });
+      if (outcome.denied) { res.status(403).json({ error: "Yalnızca kendi kitabındaki bölümleri yayınlayabilirsin." }); return; }
+      const { denied: _, ...result } = outcome;
+      res.json({ ...result, chapterId: chapterRef.id });
+    } catch (error) {
+      req.log.error({ message: error instanceof Error ? error.message : "Unknown publish failure" }, "Chapter publication failed");
+      res.status(503).json({ error: "Bölüm kaydedilemedi. Metnin bu ekranda korunuyor; tekrar dene." });
+    }
+  });
+  return router;
+}
+
+export default createChapterPublishRouter();

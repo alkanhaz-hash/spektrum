@@ -136,20 +136,12 @@ const CATEGORY_LABELS: Record<Category, string> = {
 
 // ─── TEXT MODERATION ──────────────────────────────────────────────────────────
 
-router.post("/text", async (req: Request, res: Response) => {
-  const parsed = ModerateTextBody.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ error: "Geçersiz istek" });
-    return;
-  }
-
-  const { text, language = "tr" } = parsed.data;
+export function moderateTextContent(text: string, language = "tr") {
   const responseLanguage = language.toLowerCase().startsWith("en") ? "en" : "tr";
   const result = scanText(text);
 
   if (!result.flagged) {
-    res.json({ safe: true, action: "approved", categories: [], score: 0, reason: null });
-    return;
+    return { safe: true, action: "approved" as const, categories: [], score: 0, reason: null };
   }
 
   const hardBlock: Category[] = ["child_safety", "suicide"];
@@ -169,13 +161,21 @@ router.post("/text", async (req: Request, res: Response) => {
     ? `Content was flagged in these categories: ${labels}.`
     : `İçerik şu kategorilerde uygunsuz içerik barındırıyor: ${labels}.`;
 
-  res.json({
+  return {
     safe: false,
-    action: isHardBlock || result.score > 0.8 ? "rejected" : "pending_review",
+    action: isHardBlock || result.score > 0.8 ? "rejected" as const : "pending_review" as const,
     categories: result.categories,
     score: result.score,
     reason,
-  });
+  };
+}
+router.post("/text", async (req: Request, res: Response) => {
+  const parsed = ModerateTextBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Geçersiz istek" });
+    return;
+  }
+  res.json(moderateTextContent(parsed.data.text, parsed.data.language));
 });
 
 // ─── MEDIA MODERATION (mobil istemci) ────────────────────────────────────────

@@ -25,7 +25,7 @@ import {
   updateStory,
   Chapter,
 } from "@/lib/firestore-service";
-import { moderateText } from "@/lib/moderation-service";
+import { publishChapterContent } from "@/lib/moderation-service";
 import ChapterAudioSection from "@/components/ChapterAudioSection";
 
 type ModerationStatus = "idle" | "checking" | "approved" | "pending_review" | "rejected";
@@ -48,6 +48,7 @@ export default function ChapterEditorScreen() {
 
   const autoSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const publishedRef = useRef(false);
+  const autoSaveInFlight = useRef<Promise<void> | null>(null);
   const savedTextRef = useRef({ title: "", content: "" });
   const [autoSaveLabel, setAutoSaveLabel] = useState<"saved" | "saving" | null>(null);
 
@@ -87,18 +88,22 @@ export default function ChapterEditorScreen() {
       if (publishedRef.current) return;
       setAutoSaveLabel("saving");
       try {
-        await updateChapter(chapterId, {
+        const write = updateChapter(chapterId, {
           title,
           content,
           status: "draft",
           isPaid: false,
           price: 0,
         });
+        autoSaveInFlight.current = write;
+        await write;
         savedTextRef.current = { title, content };
         setAutoSaveLabel("saved");
         setTimeout(() => setAutoSaveLabel(null), 2500);
       } catch {
         setAutoSaveLabel(null);
+      } finally {
+        autoSaveInFlight.current = null;
       }
     }, 3000);
     return () => { if (autoSaveTimer.current) { clearTimeout(autoSaveTimer.current); autoSaveTimer.current = null; } };
@@ -157,7 +162,10 @@ export default function ChapterEditorScreen() {
     setModerationReason(null);
 
     try {
-      const result = await moderateText(content.trim(), storyLanguage);
+      await autoSaveInFlight.current?.catch(() => {});
+      const result = await publishChapterContent({
+        storyId, chapterId: chapterId || undefined, title: title.trim(), content: content.trim(), order: nextOrder,
+      });
 
       const chapterStatus: Chapter["status"] =
         result.action === "approved"
@@ -171,59 +179,19 @@ export default function ChapterEditorScreen() {
       );
       setModerationReason(result.reason);
 
-      let targetChapterId = chapterId;
-      if (!chapterId) {
-        targetChapterId = await createChapter({
-          storyId,
-          title: title.trim(),
-          content: content.trim(),
-          order: nextOrder,
-          status: chapterStatus,
-          isPaid: false,
-          price: 0,
-        });
-        if (
-          (result.categories.length || result.reason) &&
-          targetChapterId
-        ) {
-          await updateChapter(targetChapterId, {
-            title: title.trim(),
-            content: content.trim(),
-            status: chapterStatus,
-            ...(result.categories.length ? { moderationCategories: result.categories } : {}),
-            ...(result.reason && chapterStatus === "rejected" ? { rejectionReason: result.reason } : {}),
-          });
-        }
-      } else {
-        const updateData2: any = {
-          title: title.trim(),
-          content: content.trim(),
-          status: chapterStatus,
-          isPaid: false,
-          price: 0,
-          ...(result.categories.length ? { moderationCategories: result.categories } : {}),
-          ...(result.reason && chapterStatus === "rejected" ? { rejectionReason: result.reason } : {}),
-        };
-        await updateChapter(chapterId, updateData2);
-      }
-
       if (chapterStatus === "rejected") {
         publishedRef.current = false;
         Alert.alert("Yayınlanamadı", result.reason || "İçerik uyumsuz bulundu.");
         return;
       }
 
-      if (chapterStatus === "published" || chapterStatus === "pending_review") {
-        updateStory(storyId, { status: "published" }).catch(() => {});
-      }
-
       setTimeout(() => {
         router.replace({ pathname: "/story-manage/[id]", params: { id: storyId } });
       }, 1500);
-    } catch {
+    } catch (error) {
       setModerationStatus("idle");
       publishedRef.current = false;
-      Alert.alert("Hata", "Yayınlama sırasında bir sorun oluştu.");
+      Alert.alert("Hata", error instanceof Error ? error.message : "Yayınlama sırasında bir sorun oluştu.");
     } finally {
       setSaving(false);
     }
