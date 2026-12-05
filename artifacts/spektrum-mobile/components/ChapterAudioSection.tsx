@@ -398,7 +398,7 @@ function ChapterAudioBody({ chapterId, canManage: requestedCanManage = false }: 
                     <View style={[s.fill, { backgroundColor: colors.primary, width: `${progress ?? 0}%` }]} />
                   </View>
                   <View style={[s.row, { justifyContent: "space-between" }]}>
-                    <Text style={[s.small, { color: colors.mutedForeground }]} testID="text-audio-progress">{t("Yükleniyor… %{percent}").replace("%{percent}", `%${progress}`)}</Text>
+                    <Text style={[s.small, { color: colors.mutedForeground }]} testID="text-audio-progress">{progress === 100 ? t("Ses dinlemeye hazırlanıyor… Sayfayı kapatma.") : t("Yükleniyor… %{percent}").replace("%{percent}", `%${progress}`)}</Text>
                     <TouchableOpacity onPress={() => abortRef.current?.abort()} style={[s.chip, { borderColor: colors.border }]} testID="button-audio-cancel-upload">
                       <Feather name="x" size={13} color="#ef4444" />
                       <Text style={[s.chipText, { color: "#ef4444" }]}>{t("Yüklemeyi iptal et")}</Text>

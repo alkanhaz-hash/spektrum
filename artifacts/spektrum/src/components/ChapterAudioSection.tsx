@@ -439,7 +439,7 @@ function ChapterAudioBody({ chapterId, canManage: requestedCanManage = false, on
                     <div className="h-full bg-primary origin-left transition-transform" style={{ transform: `scaleX(${(progress ?? 0) / 100})` }} />
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-xs text-muted-foreground tabular-nums" data-testid="text-audio-progress">{t("Yükleniyor… %{percent}").replace("%{percent}", `%${progress}`)}</span>
+                    <span className="text-xs text-muted-foreground tabular-nums" data-testid="text-audio-progress">{progress === 100 ? t("Ses dinlemeye hazırlanıyor… Sayfayı kapatma.") : t("Yükleniyor… %{percent}").replace("%{percent}", `%${progress}`)}</span>
                     <button type="button" onClick={() => abortRef.current?.abort()}
                       className="flex items-center gap-1 text-xs px-3 py-1.5 rounded-lg border border-border hover:border-red-500/50 hover:text-red-400" data-testid="button-audio-cancel-upload">
                       <X className="w-3.5 h-3.5" /> {t("Yüklemeyi iptal et")}

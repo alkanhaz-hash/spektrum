@@ -12,4 +12,6 @@ Süre ve Cues bilgisi olmayan Android MediaRecorder WebM kaydında HTTP 200/206 
 
 **Why:** Gerçek telefon kaydı Opus olarak çözümlenebildi ve sunucu bütün dosyayı doğru sundu; buna rağmen Chromium oynatmada demuxer seek hatası verdi. Tam dosyayı Blob URL'ye almak bir ayrı kontrolde çalışsa da gerçek oynatıcıda, yeni medya elemanı oluşturulduğunda bile tutarlı çalışmadı. Bu yöntem doğrulanmış çözüm değildir.
 
-**How to apply:** Aynı Blob/yeni eleman denemesini kanıtsız tekrarlama. Süre ve arama indeksini normalleştiren sunucu tarafı remux/dönüşüm yaklaşımını değerlendir; mevcut kullanıcı kayıtlarını silmeden ve oynatma zamanının ilerlediğini doğrulayarak ilerle.
+**How to apply:** Aynı Blob/yeni eleman denemesini kanıtsız tekrarlama. Kullanıcının onayladığı sunucu tarafı AAC/M4A dönüşümüyle süre bilgili, ileri–geri sarılabilen dinleme kopyası kullan; orijinal kaydı dönüşüm uğruna silme.
+
+**Why:** Sorunlu gerçek kaydın süre bilgili AAC/M4A kopyasında tarayıcıda oynatma, konum değiştirme ve yenileme sonrası kaldığı yerden devam etme doğrulandı. Bir dosyanın depodan okunabilmesi yerine gerçek oynatıcıda zamanın ilerlemesini başarı ölçütü olarak korumak gerekiyor.
