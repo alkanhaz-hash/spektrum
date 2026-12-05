@@ -9,3 +9,4 @@
 - [Firebase yükleme engelleri](firebase-storage-availability.md) — quota-exceeded yalnızca alan doluluğu değildir; faturalandırma ve plan durumunu da kontrol et.
 - [Android Google girişi](android-google-sign-in.md) — sessiz cancelled sonucu gerçek iptal olmayabilir; web başarısı Play girişini doğrulamaz.
 - [Expo önizleme izleyicisi](expo-preview-watchers.md) — test görsellerinin geçici kopya dizinleri Metro izleyicisini düşürebilir; uygulama kaynaklarından ayrı tut.
+- [Android ses seçimi](android-audio-picker.md) — dahili mikrofon kaydı telefonda doğrulandı; sistem dosya seçicisi ayrı doğrulanmalı.

@@ -5,6 +5,7 @@ import { useLocale } from "@/contexts/LocaleContext";
 import { useToast } from "@/hooks/use-toast";
 import { getChapterAudioState, uploadChapterAudio, removeChapterAudio, type ChapterAudio } from "@/lib/chapter-audio";
 import { copyAudioFile } from "@/lib/audio-file";
+import { savePendingAudio, restorePendingAudio, clearPendingAudio } from "@/lib/pending-audio";
 import { useAudioRecorder } from "@/hooks/use-audio-recorder";
 
 interface Props { chapterId?: string; canManage?: boolean; onPendingChange?: (pending: boolean) => void }
@@ -68,8 +69,42 @@ function ChapterAudioBody({ chapterId, canManage: requestedCanManage = false, on
   const [removing, setRemoving] = useState(false);
   const [manageError, setManageError] = useState<string | null>(null);
   const [readingFile, setReadingFile] = useState(false);
-  const acceptFile = (file: File) => { setPendingFile(file); setRights(false); setConfirmRemove(false); setManageError(null); };
+  const [recoveryNotice, setRecoveryNotice] = useState<string | null>(null);
+  const recoveryKey = requestedCanManage && chapterId && user ? `${uid}:${chapterId}` : null;
+  const selectionRevision = useRef(0);
+  const acceptFile = (file: File) => {
+    const revision = ++selectionRevision.current;
+    setPendingFile(file); setRights(false); setConfirmRemove(false); setManageError(null); setRecoveryNotice(null);
+    if (recoveryKey) void savePendingAudio(recoveryKey, file).then(() => {
+      if (selectionRevision.current !== revision) return;
+      setRecoveryNotice("Dosya bu cihazda geçici olarak saklandı; sayfa yenilense de geri getirilecek. Henüz yüklenmedi.");
+    }).catch(() => {
+      if (selectionRevision.current !== revision) return;
+      setRecoveryNotice("Dosya seçildi ancak bu tarayıcıda yenilemeye karşı saklanamadı. Sayfayı kapatmadan yükle.");
+    });
+  };
+  const discardPendingFile = () => {
+    ++selectionRevision.current;
+    setPendingFile(null); setRights(false); setRecoveryNotice(null);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+    if (recoveryKey) void clearPendingAudio(recoveryKey).catch(() => {
+      setRecoveryNotice("Bu cihazdaki geçici ses kopyası temizlenemedi.");
+    });
+  };
   const recorder = useAudioRecorder(acceptFile, setManageError);
+  useEffect(() => {
+    if (!recoveryKey) return;
+    let cancelled = false;
+    const revision = selectionRevision.current;
+    void restorePendingAudio(recoveryKey).then(file => {
+      if (cancelled || revision !== selectionRevision.current || !file) return;
+      setPendingFile(file); setRights(false);
+      setRecoveryNotice("Seçtiğin ses dosyası bu cihazdan geri getirildi. Kontrol edip telif onayını yeniden işaretle.");
+    }).catch(() => {
+      if (!cancelled) setRecoveryNotice("Bu tarayıcıda önceki ses seçimi geri getirilemedi.");
+    });
+    return () => { cancelled = true; };
+  }, [recoveryKey]);
   useEffect(() => {
     onPendingChange?.(!!pendingFile || readingFile || recorder.recording || progress !== null);
   }, [pendingFile, readingFile, recorder.recording, progress, onPendingChange]);
@@ -123,7 +158,7 @@ function ChapterAudioBody({ chapterId, canManage: requestedCanManage = false, on
 
   const onLoadedMetadata = () => {
     const el = elRef.current; if (!el) return;
-    setDuration(el.duration || 0);
+    setDuration(Number.isFinite(el.duration) ? el.duration : 0);
     el.playbackRate = speed;
     let target = pendingSeekRef.current;
     if (target == null && storageKeyRef.current) {
@@ -131,7 +166,8 @@ function ChapterAudioBody({ chapterId, canManage: requestedCanManage = false, on
     }
     pendingSeekRef.current = null;
     loadedKeyRef.current = storageKeyRef.current;
-    if (target != null && target > 0 && (!el.duration || target < el.duration - 2)) { el.currentTime = target; setTime(target); }
+    // Recordings without duration/Cues cannot safely seek on metadata load.
+    if (target != null && target > 0 && Number.isFinite(el.duration) && target < el.duration - 2) { el.currentTime = target; setTime(target); }
   };
 
   const onTimeUpdate = () => {
@@ -190,7 +226,7 @@ function ChapterAudioBody({ chapterId, canManage: requestedCanManage = false, on
     setReadingFile(true);
     try { acceptFile(await copyAudioFile(f)); }
     catch (error) { setManageError(error instanceof Error ? error.message : "Dosya okunamadı."); }
-    finally { input.value = ""; setReadingFile(false); }
+    finally { setReadingFile(false); }
   };
 
   const doUpload = async () => {
@@ -200,7 +236,7 @@ function ChapterAudioBody({ chapterId, canManage: requestedCanManage = false, on
     setProgress(0); setManageError(null);
     try {
       const next = await uploadChapterAudio(chapterId, pendingFile, audio?.id ?? null, p => setProgress(Math.max(0, Math.min(100, Math.round(p)))), ctrl.signal);
-      setAudio(next); setPendingFile(null); setRights(false);
+      setAudio(next); discardPendingFile();
       toast({ title: t(replacing ? "Sesli bölüm güncellendi" : "Sesli bölüm yüklendi") });
     } catch (e) {
       if (isAbort(e) || ctrl.signal.aborted) { setManageError(t("Yükleme iptal edildi.")); void load(); }
@@ -287,7 +323,7 @@ function ChapterAudioBody({ chapterId, canManage: requestedCanManage = false, on
             src={audio.playbackUrl}
             preload="metadata"
             onLoadedMetadata={onLoadedMetadata}
-            onDurationChange={() => setDuration(elRef.current?.duration || 0)}
+            onDurationChange={() => { const value = elRef.current?.duration; setDuration(value && Number.isFinite(value) ? value : 0); }}
             onTimeUpdate={onTimeUpdate}
             onPlay={() => { setPlaying(true); setPlayError(false); }}
             onPause={() => { setPlaying(false); if (elRef.current && loadedKeyRef.current) writePos(loadedKeyRef.current, elRef.current.currentTime); }}
@@ -416,7 +452,7 @@ function ChapterAudioBody({ chapterId, canManage: requestedCanManage = false, on
                     className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 disabled:opacity-50" data-testid="button-audio-upload">
                     {t("Yükle")}
                   </button>
-                  <button type="button" onClick={() => { setPendingFile(null); setRights(false); }}
+                  <button type="button" onClick={discardPendingFile}
                     className="px-4 py-2 rounded-xl border border-border text-sm hover:border-primary/50" data-testid="button-audio-cancel-pick">
                     {t("Vazgeç")}
                   </button>
@@ -424,6 +460,8 @@ function ChapterAudioBody({ chapterId, canManage: requestedCanManage = false, on
               )}
             </div>
           )}
+
+          {recoveryNotice && <p role="status" className="text-xs text-muted-foreground">{t(recoveryNotice)}</p>}
 
           {confirmRemove && audio && (
             <div className="rounded-lg border border-red-500/30 bg-red-500/5 p-3 space-y-2" data-testid="panel-audio-remove-confirm">
@@ -460,5 +498,5 @@ function PendingAudioPreview({ file }: { file: File }) {
     setUrl(next);
     return () => URL.revokeObjectURL(next);
   }, [file]);
-  return url ? <audio controls src={url} className="w-full" aria-label="Yüklenecek sesin önizlemesi" /> : null;
+  return url ? <audio controls preload="none" src={url} className="w-full" aria-label="Yüklenecek sesin önizlemesi" /> : null;
 }
