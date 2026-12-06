@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { Timestamp, type Firestore } from "firebase-admin/firestore";
 
-export const defaults = { messages: true, newChapters: true, comments: true, qa: true };
+export const defaults = { messages: true, newChapters: true, comments: true, qa: true, social: true, publication: true };
 export type Preferences = typeof defaults;
 export class PushError extends Error {
   constructor(public status: number, message: string) { super(message); }
@@ -20,7 +20,7 @@ export async function deviceState(db: Firestore, uid: string, installationId: st
   await activeAccount(db, uid);
   const d = (await db.doc(`pushDevices/${installationId}`).get()).data();
   const enabled = d?.uid === uid && d.expiresAt?.toMillis() > Date.now();
-  return { registered: !!enabled, enabled: !!enabled, preferences: enabled ? d.preferences as Preferences : defaults };
+  return { registered: !!enabled, enabled: !!enabled, preferences: enabled ? { ...defaults, ...d.preferences } as Preferences : defaults };
 }
 export async function registerDevice(db: Firestore, uid: string, input: {
   installationId: string; revokeSecret: string; revision: number; token: string; platform: "android"; preferences: Preferences;

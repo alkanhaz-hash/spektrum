@@ -3,7 +3,7 @@ import type { Message, Messaging } from "firebase-admin/messaging";
 import { activeAccount, hash, type Preferences } from "./devices";
 
 export type Kind = keyof Preferences;
-export type Source = "messages" | "chapters" | "inlineComments" | "anonymousQuestionsV2";
+export type Source = "messages" | "chapters" | "inlineComments" | "anonymousQuestionsV2" | "notifications";
 export interface Job { source: Source; sourceId: string; recipientId: string; kind: Kind; createdAt: Timestamp; expiresAt: Timestamp }
 const valid = (v: unknown): v is string => typeof v === "string" && /^[A-Za-z0-9_-]{1,200}$/.test(v);
 const publicStory = (s: DocumentData | undefined) => s && ["published", "completed"].includes(s.status) && !s.deleted && (!s.importState || s.importState === "complete");
@@ -61,6 +61,28 @@ export async function resolve(db: Firestore, job: Pick<Job, "source" | "sourceId
     } else if (job.recipientId === identity.senderUid && row.isAnswered === true) {
       actor = row.targetUid; targetId = job.sourceId; body = "Anonim soruna yanıt geldi."; mode = "answer";
     } else return null;
+  } else if (job.source === "notifications") {
+    if (row.recipientId !== job.recipientId || !valid(row.senderId)) return null;
+    actor = row.senderId;
+    if (row.type === "follow" && job.kind === "social") {
+      const follow = (await db.doc(`follows/${actor}_${job.recipientId}`).get()).data();
+      if (follow?.followerId !== actor || follow?.followedId !== job.recipientId) return null;
+      targetId = actor; body = "Yeni bir takipçin var."; mode = "profile";
+    } else if (row.type === "like" && job.kind === "social" && valid(row.storyId)) {
+      const [story, like] = await db.getAll(db.doc(`stories/${row.storyId}`), db.doc(`storyLikes/${row.storyId}_${actor}`));
+      if (!publicStory(story.data()) || story.data()?.authorId !== job.recipientId
+        || !(like.data()?.userId === actor || story.data()?.likedBy?.includes(actor))) return null;
+      targetId = row.storyId; body = "Kitabın yeni bir beğeni aldı."; mode = "chapter";
+    } else if (["chapter_approved", "chapter_rejected", "narration_approved", "narration_rejected", "moderator_directive"].includes(row.type)
+      && job.kind === "publication") {
+      const moderator = (await db.doc(`users/${actor}`).get()).data();
+      if (!["admin", "moderator"].includes(moderator?.role)) return null;
+      if (valid(row.storyId)) {
+        const story = (await db.doc(`stories/${row.storyId}`).get()).data();
+        if (story?.authorId !== job.recipientId) return null;
+      }
+      targetId = "inbox"; body = "Yayın sürecinle ilgili yeni bir bildirimin var."; mode = "notifications";
+    } else return null;
   } else return null;
   if (!valid(actor) || await blocked(db, actor, job.recipientId)) return null;
   // Guests have no profile; their anonymous question may still notify its recipient.
@@ -75,13 +97,16 @@ function sameThread(a: DocumentData, b: DocumentData) {
 export async function enqueue(db: Firestore, job: Omit<Job, "createdAt" | "expiresAt">, eventTime: number) {
   if (!valid(job.recipientId)) return;
   const devices = await db.collection("pushDevices").where("uid", "==", job.recipientId).limit(21).get();
-  if (!devices.docs.some(d => d.data().preferences?.[job.kind] && d.data().expiresAt?.toMillis() > Date.now())) return;
+  if (!devices.docs.some(d => (d.data().preferences?.[job.kind]
+    ?? (["social", "publication"].includes(job.kind) && !!d.data().preferences))
+    && d.data().expiresAt?.toMillis() > Date.now())) return;
   const id = hash(`${job.source}:${job.sourceId}:${job.kind}:${job.recipientId}`);
   try {
     await db.doc(`pushQueue/${id}`).create({ ...job, createdAt: Timestamp.fromMillis(eventTime), expiresAt: Timestamp.fromMillis(eventTime + 86400_000) });
   } catch (e) { if ((e as { code?: number }).code !== 6) throw e; }
 }
-export async function fanout(db: Firestore, source: Source, id: string, eventTime: number, answered = false) {
+export async function fanout(db: Firestore, source: Source, id: string, eventTime: number, answered = false,
+  sink: typeof enqueue = enqueue) {
   if (Date.now() - eventTime > 86400_000) return;
   const data = (await db.doc(`${source}/${id}`).get()).data();
   if (!data) return;
@@ -99,13 +124,20 @@ export async function fanout(db: Firestore, source: Source, id: string, eventTim
   } else if (source === "chapters") {
     kind = "newChapters";
     if (data.status !== "published" || !valid(data.storyId)) return;
+    const story = (await db.doc(`stories/${data.storyId}`).get()).data();
+    if (!publicStory(story)) return;
     const marker = db.doc(`pushChapterPublications/${id}`);
     if ((await marker.get()).data()?.complete) return;
     for await (const docs of pages(db.collection("bookmarks").where("storyId", "==", data.storyId))) {
-      await Promise.all(docs.map(d => enqueue(db, { source, sourceId: id, kind, recipientId: d.data().userId }, eventTime)));
+      await Promise.all(docs.map(d => sink(db, { source, sourceId: id, kind, recipientId: d.data().userId }, eventTime)));
     }
     await marker.set({ complete: true, createdAt: Timestamp.fromMillis(eventTime) });
     return;
+  } else if (source === "notifications") {
+    if (["follow", "like"].includes(data.type)) kind = "social";
+    else if (["chapter_approved", "chapter_rejected", "narration_approved", "narration_rejected", "moderator_directive"].includes(data.type)) kind = "publication";
+    else return;
+    recipients.add(data.recipientId);
   } else {
     kind = "comments";
     if (!valid(data.storyId) || !valid(data.chapterId)) return;
@@ -118,14 +150,14 @@ export async function fanout(db: Firestore, source: Source, id: string, eventTim
     }
     recipients.delete(data.authorId);
   }
-  for (const uid of recipients) await enqueue(db, { source, sourceId: id, kind, recipientId: uid }, eventTime);
+  for (const uid of recipients) await sink(db, { source, sourceId: id, kind, recipientId: uid }, eventTime);
 }
 export function messageFor(uid: string, token: string, tag: string, content: { mode: string; targetId: string; body: string }): Message {
   return {
     token, notification: { title: "SPEKTRUM", body: content.body },
     data: { version: "1", account: hash(uid), mode: content.mode, targetId: content.targetId },
     android: { priority: "high", ttl: 3600_000, collapseKey: content.mode === "answer" || content.mode === "test" ? "question" : content.mode,
-      notification: { channelId: "spektrum-updates", tag, visibility: "private" } },
+      notification: { channelId: "spektrum-alerts-v2", tag, visibility: "private", sound: "default" } },
   };
 }
 export async function deliver(db: Firestore, messaging: Pick<Messaging, "send">, jobId: string, job: Job, now = Date.now()) {
@@ -136,13 +168,15 @@ export async function deliver(db: Firestore, messaging: Pick<Messaging, "send">,
   const devices = await db.collection("pushDevices").where("uid", "==", job.recipientId).get();
   await Promise.all(devices.docs.map(async device => {
     const d = device.data();
-    if (!d.preferences?.[job.kind] || d.expiresAt?.toMillis() <= now || d.platform !== "android") return;
+    const enabled = d.preferences?.[job.kind] ?? (["social", "publication"].includes(job.kind) && !!d.preferences);
+    if (!enabled || d.expiresAt?.toMillis() <= now || d.platform !== "android") return;
     const ledger = db.doc(`pushDeliveries/${hash(`${jobId}:${device.id}`)}`);
     const rateRef = db.doc(`pushRateLimits/${hash(`${device.id}:${job.kind}`)}`);
     const claimed = await db.runTransaction(async tx => {
       const [current, live, rate] = await Promise.all([tx.get(ledger), tx.get(device.ref), tx.get(rateRef)]);
       const row = live.data();
-      if (!row || row.uid !== job.recipientId || row.token !== d.token || !row.preferences?.[job.kind]) return false;
+      const liveEnabled = row?.preferences?.[job.kind] ?? (["social", "publication"].includes(job.kind) && !!row?.preferences);
+      if (!row || row.uid !== job.recipientId || row.token !== d.token || !liveEnabled) return false;
       if (["sent", "invalid", "skipped"].includes(current.data()?.status)) return false;
       if ((current.data()?.leaseUntil?.toMillis() ?? 0) > now) throw new Error("PUSH_LEASE_BUSY");
       if ((rate.data()?.until?.toMillis() ?? 0) > now && rate.data()?.jobId !== jobId) {

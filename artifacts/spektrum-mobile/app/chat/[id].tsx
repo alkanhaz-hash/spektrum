@@ -21,9 +21,10 @@ import {
   listenMessages,
   sendMessage,
   markConversationRead,
+  listenConversation,
   isMutuallyBlocked,
-  Message,
 } from "@/lib/firestore-service";
+import type { Conversation, Message } from "@/lib/firestore-service";
 
 const EMOJIS = ["😂", "❤️", "🔥", "👏", "😭", "🙌", "✨", "💜", "🎉", "😍", "🤩", "💯"];
 
@@ -48,6 +49,7 @@ export default function ChatScreen() {
   const recipientUid = Array.isArray(otherUid) ? otherUid[0] : (otherUid ?? "");
 
   const [messages, setMessages] = useState<Message[]>([]);
+  const [conversation, setConversation] = useState<Conversation | null>(null);
   const [loading, setLoading] = useState(true);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
@@ -56,13 +58,29 @@ export default function ChatScreen() {
 
   useEffect(() => {
     if (!convId) return;
-    if (user) markConversationRead(convId, user.uid).catch(() => {});
     const unsub = listenMessages(convId, (msgs) => {
       setMessages(msgs);
       setLoading(false);
     });
     return () => unsub();
   }, [convId, user]);
+
+  useEffect(() => {
+    setConversation(null);
+    if (!convId) return;
+    return listenConversation(convId, setConversation);
+  }, [convId]);
+
+  const unreadInConversation = user ? (conversation?.unreadCount?.[user.uid] ?? 0) : 0;
+  useEffect(() => {
+    if (convId && user && unreadInConversation > 0) {
+      markConversationRead(convId, user.uid).catch(() => {});
+    }
+  }, [convId, user?.uid, unreadInConversation]);
+
+  const profileUid = conversation?.participants?.find((participant) => participant !== user?.uid)
+    ?? (recipientUid !== user?.uid ? recipientUid : "");
+  const profileName = conversation?.participantNames?.[profileUid] || recipientName;
 
   useEffect(() => {
     if (messages.length > 0) {
@@ -154,14 +172,22 @@ export default function ChatScreen() {
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
           <Feather name="arrow-left" size={22} color={colors.foreground} />
         </TouchableOpacity>
-        <View style={[styles.headerAvatar, { backgroundColor: colors.primary + "33" }]}>
-          <Text style={[styles.headerAvatarText, { color: colors.primary }]}>
-            {recipientName.charAt(0).toUpperCase()}
+        <TouchableOpacity
+          style={styles.headerIdentity}
+          onPress={() => profileUid && router.push({ pathname: "/user/[id]", params: { id: profileUid } })}
+          disabled={!profileUid}
+          accessibilityRole="button"
+          accessibilityLabel={`${profileName} profiline git`}
+        >
+          <View style={[styles.headerAvatar, { backgroundColor: colors.primary + "33" }]}>
+            <Text style={[styles.headerAvatarText, { color: colors.primary }]}>
+              {profileName.charAt(0).toUpperCase()}
+            </Text>
+          </View>
+          <Text style={[styles.headerName, { color: colors.foreground }]} numberOfLines={1}>
+            {profileName}
           </Text>
-        </View>
-        <Text style={[styles.headerName, { color: colors.foreground }]} numberOfLines={1}>
-          {recipientName}
-        </Text>
+        </TouchableOpacity>
       </View>
 
       {loading ? (
@@ -262,6 +288,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     gap: 10,
   },
+  headerIdentity: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 10 },
   backBtn: { padding: 6 },
   headerAvatar: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
   headerAvatarText: { fontSize: 16, fontFamily: "Inter_700Bold" },

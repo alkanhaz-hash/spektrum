@@ -50,6 +50,7 @@ export function createAnonymousQaService(
   app: FirebaseApp, db: Firestore, auth: Auth,
   moderate: (text: string) => Promise<void>,
   configureGuestApp?: (guestApp: FirebaseApp) => void,
+  notify?: (sourceId: string, bearer: string) => Promise<void>,
 ) {
   const questions = (targetUid: string, answered: boolean) => query(
     collection(db, "anonymousQuestionsV2"),
@@ -96,6 +97,7 @@ export function createAnonymousQaService(
       lastSentAt: serverTimestamp(), lastQuestionId: ref.id,
     });
     await batch.commit();
+    if (notify) void sender.getIdToken().then(token => notify(ref.id, token)).catch(() => console.warn("[push] Soru bildirimi gönderilemedi."));
     return ref.id;
   }
 
@@ -104,6 +106,7 @@ export function createAnonymousQaService(
     if (!answer || answer.length > ANSWER_MAX_LENGTH) throw new Error("Cevap 1–1000 karakter olmalı.");
     await moderate(answer);
     await updateDoc(doc(db, "anonymousQuestionsV2", id), { answer, isAnswered: true, answeredAt: serverTimestamp() });
+    if (notify && auth.currentUser) void auth.currentUser.getIdToken().then(token => notify(id, token)).catch(() => console.warn("[push] Yanıt bildirimi gönderilemedi."));
   }
 
   async function deleteQuestion(id: string) {

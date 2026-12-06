@@ -6,19 +6,21 @@ import { router, useFocusEffect } from "expo-router";
 import { useColors } from "@/hooks/useColors";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLocale } from "@/contexts/LocaleContext";
-import { loadPushSettings, savePushSettings, sendPushTest, type PushPreferences, type PushSettings } from "@/lib/push-notifications";
+import { loadPushSettings, savePushSettings, sendPushTest, defaultPushPreferences, type PushPreferences, type PushSettings } from "@/lib/push-notifications";
 
 type Notice = { kind: "ok" | "error"; text: string } | null;
 type Key = keyof PushPreferences;
 
 const CATEGORIES: { key: Key; icon: keyof typeof Feather.glyphMap; title: string; desc: string }[] = [
-  { key: "messages", icon: "mail", title: "Mesajlar", desc: "Yeni özel mesaj ve anonim soru geldiğinde haber ver." },
+  { key: "messages", icon: "mail", title: "Mesajlar", desc: "Yeni özel mesaj geldiğinde haber ver." },
   { key: "newChapters", icon: "book-open", title: "Kitaplığımdaki kitapların yeni bölümleri", desc: "Kitaplığına veya yer imlerine eklediğin kitaplara yeni bölüm geldiğinde. Takip ettiğin yazarların diğer kitapları dahil değildir." },
   { key: "comments", icon: "message-circle", title: "Yorumlar", desc: "Hikayelerine yorum yapıldığında." },
-  { key: "qa", icon: "help-circle", title: "Soru-cevap", desc: "Sorduğun soru yanıtlandığında." },
+  { key: "qa", icon: "help-circle", title: "Soru-cevap", desc: "Anonim soru geldiğinde veya sorduğun soru yanıtlandığında." },
+  { key: "social", icon: "heart", title: "Takip ve beğeniler", desc: "Yeni takipçi ve kitap beğenilerinden haber ver." },
+  { key: "publication", icon: "check-circle", title: "Yayın ve denetim", desc: "Bölüm, seslendirme ve moderatör bildirimlerinden haber ver." },
 ];
 
-const OFF: PushPreferences = { messages: true, newChapters: true, comments: true, qa: true };
+const OFF: PushPreferences = defaultPushPreferences;
 
 export default function PushSettingsScreen() {
   const { t } = useLocale();
@@ -229,6 +231,15 @@ export default function PushSettingsScreen() {
         )}
 
         <Text style={[styles.section, { color: colors.mutedForeground }]}>NELERDEN HABER VERELİM</Text>
+        <TouchableOpacity
+          disabled={busy || blocked}
+          onPress={() => { setEnabled(true); setPrefs({ ...defaultPushPreferences }); setDirty(true); setNotice(null); }}
+          style={[styles.btn, { backgroundColor: colors.primary }]}
+          accessibilityLabel="Tüm bildirim türlerini aç"
+          testID="push-enable-all"
+        >
+          <Text style={[styles.btnText, { color: colors.primaryForeground }]}>Tümünü aç</Text>
+        </TouchableOpacity>
         <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border, opacity: enabled ? 1 : 0.6 }]}>
           {CATEGORIES.map((c, i) => (
             <View key={c.key} style={[styles.row, i < CATEGORIES.length - 1 && { borderBottomWidth: 1, borderBottomColor: colors.border }]}>

@@ -16,6 +16,7 @@ export * from './moderationResult';
 export * from './moderationResultAction';
 export * from './pushAcknowledgement';
 export * from './pushDeviceState';
+export * from './pushMessageInput';
 export * from './pushPreferences';
 export * from './pushRegistration';
 export * from './pushRegistrationPlatform';

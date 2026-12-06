@@ -4,11 +4,11 @@ import Constants, { ExecutionEnvironment } from "expo-constants";
 import * as Device from "expo-device";
 import * as Application from "expo-application";
 import { Platform } from "react-native";
-import { setBaseUrl, setAuthTokenGetter, getPushDevice, registerPushDevice, disablePushDevice, testPushDevice, type PushPreferences } from "@workspace/api-client-react";
+import { setBaseUrl, setAuthTokenGetter, getPushDevice, registerPushDevice, disablePushDevice, testPushDevice, sendMessagePush, type PushPreferences } from "@workspace/api-client-react";
 import { auth } from "./firebase";
 
 export type { PushPreferences };
-export const defaultPushPreferences: PushPreferences = { messages: true, newChapters: true, comments: true, qa: true };
+export const defaultPushPreferences: PushPreferences = { messages: true, newChapters: true, comments: true, qa: true, social: true, publication: true };
 type Choice = { enabled: boolean; preferences: PushPreferences };
 export type PushSettings = Choice & { supported: boolean; reason: string; permissionGranted: boolean; canAskAgain: boolean };
 const INSTALL = "spektrum.push.installation.v1", OWNER = "spektrum.push.owner.v1";
@@ -109,7 +109,7 @@ export async function loadPushSettings(): Promise<PushSettings> {
   const permission = await (await nativeNotifications()).getPermissionsAsync();
   const install = await getInstallation();
   const server = await request(options => getPushDevice({ installationId: install.installationId }, options));
-  return { ...support, enabled: selected.enabled && server.enabled && permission.granted, preferences: server.registered ? server.preferences : selected.preferences,
+  return { ...support, enabled: selected.enabled && server.enabled && permission.granted, preferences: server.registered ? { ...defaultPushPreferences, ...server.preferences } : selected.preferences,
     permissionGranted: permission.granted, canAskAgain: permission.canAskAgain };
 }
 export function savePushSettings(enabled: boolean, preferences: PushPreferences): Promise<PushSettings> {
@@ -120,7 +120,7 @@ export function savePushSettings(enabled: boolean, preferences: PushPreferences)
     if (!support.supported) throw new Error(support.reason);
     const before = await choice(user.uid), notifications = await nativeNotifications();
     if (enabled) {
-      await notifications.setNotificationChannelAsync("spektrum-updates", { name: "SPEKTRUM güncellemeleri", importance: notifications.AndroidImportance.DEFAULT, lockscreenVisibility: notifications.AndroidNotificationVisibility.PRIVATE });
+      await notifications.setNotificationChannelAsync("spektrum-alerts-v2", { name: "SPEKTRUM bildirimleri", importance: notifications.AndroidImportance.HIGH, sound: "default", vibrationPattern: [0, 250, 250, 250], lockscreenVisibility: notifications.AndroidNotificationVisibility.PRIVATE });
       let p = await notifications.getPermissionsAsync();
       if (!p.granted && p.canAskAgain) p = await notifications.requestPermissionsAsync();
       if (!p.granted) throw new Error("Bildirim izni verilmedi. Telefon ayarlarından SPEKTRUM bildirimlerini açabilirsin.");
@@ -144,6 +144,48 @@ export async function sendPushTest() {
   if (!state.enabled) throw new Error("Önce bu telefonda bildirimleri aç.");
   const installation = await getInstallation();
   await request(options => testPushDevice({ installationId: installation.installationId }, options));
+}
+export async function notifyNewMessage(messageId: string) {
+  if (!auth.currentUser) return;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      await request(options => sendMessagePush({ messageId }, options));
+      return;
+    } catch {
+      if (attempt === 1) console.warn("[push] Yeni mesaj bildirimi gönderilemedi.");
+      else await new Promise(resolve => setTimeout(resolve, 500));
+    }
+  }
+}
+export async function notifyPushEvent(source: string, sourceId: string, bearer?: string) {
+  const token = bearer ?? await auth.currentUser?.getIdToken();
+  const base = process.env.EXPO_PUBLIC_API_BASE?.trim();
+  if (!token || !base) return;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 20000);
+    try {
+      const response = await fetch(`${base}/api/push/event`, {
+        method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ source, sourceId }), signal: controller.signal,
+      });
+      if (!response.ok) throw new Error("Push rejected");
+      return;
+    } catch {
+      if (attempt === 1) console.warn("[push] Bildirim gönderilemedi.");
+      else await new Promise(resolve => setTimeout(resolve, 500));
+    } finally { clearTimeout(timer); }
+  }
+}
+/** Ask only once for an undecided account; never override an explicit OFF preference. */
+export async function offerPushPermission() {
+  const user = auth.currentUser;
+  if (!user || !pushSupport().supported || await AsyncStorage.getItem(key(user.uid))) return;
+  const promptKey = `spektrum.push.prompt.v1:${user.uid}`;
+  if (await AsyncStorage.getItem(promptKey)) return;
+  await AsyncStorage.setItem(promptKey, "shown");
+  if (auth.currentUser?.uid !== user.uid) return;
+  await savePushSettings(true, defaultPushPreferences);
 }
 // Logout must remain possible offline. Retained installation capability retries server revocation later.
 export async function suspendPushForLogout() {

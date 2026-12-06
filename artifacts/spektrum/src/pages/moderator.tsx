@@ -59,12 +59,12 @@ function ReviewTab() {
   const handleDecision = async (chapterId: string, decision: "published" | "rejected") => {
     setProcessing(chapterId);
     try {
-      await updateChapterStatus(chapterId, decision);
       const item = items.find(i => i.id === chapterId);
-      setItems(prev => prev.filter(i => i.id !== chapterId));
       if (decision === "published" && item?.storyId) {
-        updateStory(item.storyId, { status: "published" }).catch(() => {});
+        await updateStory(item.storyId, { status: "published" });
       }
+      await updateChapterStatus(chapterId, decision);
+      setItems(prev => prev.filter(i => i.id !== chapterId));
       toast({ title: decision === "published" ? "Bölüm onaylandı" : "Bölüm reddedildi" });
       if (item?.authorId && user && modProfile) {
         createNotification({

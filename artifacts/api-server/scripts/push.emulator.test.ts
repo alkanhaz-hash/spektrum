@@ -49,6 +49,58 @@ test("registry requires active auth, rejects spoofing and never returns tokens o
   const other = await (await http(`/push/device?installationId=${installationId}`, "GET", undefined, "other")).json();
   assert.equal(other.registered, false);
 });
+test("message push endpoint accepts only the authenticated sender and derives recipient from the conversation", async () => {
+  const senderId = f.accounts.reader.uid, recipientId = f.accounts.other.uid;
+  await f.db.doc("conversations/push_auth_conv").set({ participants: [senderId, recipientId] });
+  await f.db.doc("messages/push_auth_message").set({
+    conversationId: "push_auth_conv",
+    senderId,
+    text: "PRIVATE_MESSAGE_MUST_NOT_LEAK",
+    createdAt: Timestamp.now(),
+  });
+
+  const forged = await http("/push/message", "POST", { messageId: "push_auth_message" }, "writer");
+  assert.equal(forged.status, 403);
+
+  const accepted = await http("/push/message", "POST", { messageId: "push_auth_message" }, "reader");
+  assert.equal(accepted.status, 200);
+  assert.deepEqual(await accepted.json(), { accepted: true });
+});
+test("activity push verifies source evidence, moderator role, recipient, and routes without private content", async () => {
+  const sender = f.accounts.reader.uid, recipientId = f.accounts.other.uid;
+  const followJob = { source: "notifications" as const, sourceId: "push_follow_activity", recipientId, kind: "social" as const };
+  await f.db.doc("notifications/push_follow_activity").set({
+    senderId: sender, recipientId, type: "follow", createdAt: Timestamp.now(),
+    senderName: "PRIVATE_NAME", directiveMessage: "PRIVATE_DIRECTIVE",
+  });
+  assert.equal(await resolve(f.db, followJob), null);
+  await f.db.doc(`follows/${sender}_${recipientId}`).set({ followerId: sender, followedId: recipientId });
+  const content = await resolve(f.db, followJob);
+  assert.deepEqual(content, { mode: "profile", targetId: sender, body: "Yeni bir takipçin var." });
+  assert.equal(await resolve(f.db, { ...followJob, recipientId: sender }), null);
+  assert.equal((await http("/push/event", "POST", { source: "notifications", sourceId: followJob.sourceId }, "writer")).status, 403);
+  assert.equal((await http("/push/event", "POST", { source: "notifications", sourceId: followJob.sourceId, recipientId: sender }, "reader")).status, 400);
+  assert.equal((await http("/push/event", "POST", { source: "notifications", sourceId: followJob.sourceId }, "reader")).status, 200);
+  await f.db.doc("stories/push_social_story").set({ authorId: recipientId, status: "published" });
+  await f.db.doc("notifications/push_like_activity").set({ senderId: sender, recipientId, type: "like", storyId: "push_social_story" });
+  const likeJob = { ...followJob, sourceId: "push_like_activity" };
+  assert.equal(await resolve(f.db, likeJob), null);
+  await f.db.doc(`storyLikes/push_social_story_${sender}`).set({ userId: sender, storyId: "push_social_story" });
+  assert.equal((await resolve(f.db, likeJob))?.mode, "chapter");
+  await f.db.doc("notifications/push_moderation_activity").set({ senderId: sender, recipientId, type: "moderator_directive", storyId: "push_social_story", directiveMessage: "PRIVATE_DIRECTIVE" });
+  const modJob = { ...followJob, sourceId: "push_moderation_activity", kind: "publication" as const };
+  assert.equal(await resolve(f.db, modJob), null);
+  const originalRole = (await f.db.doc(`users/${sender}`).get()).data()?.role;
+  await f.db.doc(`users/${sender}`).update({ role: "moderator" });
+  const moderation = await resolve(f.db, modJob);
+  assert.equal(moderation?.mode, "notifications");
+  const payload = JSON.stringify(messageFor(recipientId, "fake-token", "event", moderation!));
+  assert(!payload.includes("PRIVATE_DIRECTIVE")); assert(!payload.includes("PRIVATE_NAME"));
+  await f.db.doc(`users/${sender}`).update({ role: originalRole ?? "user" });
+  const account = hash(recipientId);
+  assert.deepEqual(pushDestination({ version: "1", account, mode: "profile", targetId: sender }, account), { screen: "profile", id: sender });
+  assert.deepEqual(pushDestination({ version: "1", account, mode: "notifications", targetId: "inbox" }, account), { screen: "notifications", id: "inbox" });
+});
 test("rotation is idempotent, install secret prevents hijacking, revocation fences delayed registration", async () => {
   const body = input(installationId, "rotated-disposable-fake-device-token");
   await registerDevice(f.db, f.accounts.writer.uid, body);

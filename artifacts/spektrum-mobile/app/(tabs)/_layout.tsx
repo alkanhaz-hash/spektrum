@@ -7,7 +7,7 @@ import { Platform, StyleSheet, View, Text } from "react-native";
 import { useColors } from "@/hooks/useColors";
 import { useAuth } from "@/contexts/AuthContext";
 import { useThemeMode } from "@/contexts/ThemeContext";
-import { listenUnreadNotificationCount } from "@/lib/firestore-service";
+import { listenConversations, listenUnreadNotificationCount } from "@/lib/firestore-service";
 import { useLocale } from "@/contexts/LocaleContext";
 
 function NotifBadge({ count, color }: { count: number; color: string }) {
@@ -47,12 +47,32 @@ function useUnreadCount(): number {
   return count;
 }
 
+function useUnreadMessageCount(): number {
+  const { user } = useAuth();
+  const uid = user?.uid;
+  const [count, setCount] = useState(0);
+
+  useEffect(() => {
+    if (!uid) { setCount(0); return; }
+    return listenConversations(uid, (conversations) => {
+      const total = conversations.reduce((sum, conversation) => {
+        const unread = conversation.unreadCount?.[uid] ?? 0;
+        return sum + (Number.isFinite(unread) ? Math.max(0, unread) : 0);
+      }, 0);
+      setCount(total);
+    });
+  }, [uid]);
+
+  return count;
+}
+
 export default function TabLayout() {
   const colors = useColors();
   const { mode } = useThemeMode();
   const isIOS = Platform.OS === "ios";
   const isWeb = Platform.OS === "web";
   const unreadCount = useUnreadCount();
+  const unreadMessageCount = useUnreadMessageCount();
   const { t } = useLocale();
 
   return (
@@ -106,7 +126,12 @@ export default function TabLayout() {
         name="messages"
         options={{
           title: t("Mesajlar"),
-          tabBarIcon: ({ color }) => <Feather name="message-circle" size={22} color={color} />,
+          tabBarIcon: ({ color }) => (
+            <View>
+              <Feather name="message-circle" size={22} color={color} />
+              <NotifBadge count={unreadMessageCount} color={colors.primary} />
+            </View>
+          ),
         }}
       />
       <Tabs.Screen

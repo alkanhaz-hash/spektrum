@@ -4,7 +4,7 @@ import { router, useRootNavigationState } from "expo-router";
 import * as Crypto from "expo-crypto";
 import * as WebBrowser from "expo-web-browser";
 import { useAuth } from "@/contexts/AuthContext";
-import { nativeNotifications, pushSupport, syncPushRegistration } from "@/lib/push-notifications";
+import { nativeNotifications, pushSupport, syncPushRegistration, offerPushPermission } from "@/lib/push-notifications";
 import { pushDestination } from "@/lib/push-routing";
 import { getPublicShareUrl } from "@/lib/share-links";
 import { auth } from "@/lib/firebase";
@@ -37,6 +37,8 @@ export function PushRuntime() {
           if (url) await WebBrowser.openBrowserAsync(url); break;
         }
         case "settings": router.push("/push-settings"); break;
+        case "profile": router.push({ pathname: "/user/[id]", params: { id: destination.id } }); break;
+        case "notifications": router.push("/(tabs)/notifications"); break;
       }
     };
     void nativeNotifications().then(async n => {
@@ -47,7 +49,7 @@ export function PushRuntime() {
         const own = !!account && notification.request.content.data.account === account;
         return { shouldShowBanner: own, shouldShowList: own, shouldPlaySound: own, shouldSetBadge: false };
       } });
-      await n.setNotificationChannelAsync("spektrum-updates", { name: "SPEKTRUM güncellemeleri", importance: n.AndroidImportance.DEFAULT, lockscreenVisibility: n.AndroidNotificationVisibility.PRIVATE });
+      await n.setNotificationChannelAsync("spektrum-alerts-v2", { name: "SPEKTRUM bildirimleri", importance: n.AndroidImportance.HIGH, sound: "default", vibrationPattern: [0, 250, 250, 250], lockscreenVisibility: n.AndroidNotificationVisibility.PRIVATE });
       if (!alive) return;
       const response = (r: import("expo-notifications").NotificationResponse) => {
         const key = `${r.notification.request.identifier}:${r.actionIdentifier}`;
@@ -64,7 +66,7 @@ export function PushRuntime() {
       const last = await n.getLastNotificationResponseAsync();
       if (alive && last) { response(last); await n.clearLastNotificationResponseAsync(); }
     }).catch(() => console.warn("[push] Yerel bildirim hizmeti başlatılamadı."));
-    sync();
+    void offerPushPermission().catch(() => console.warn("[push] Bildirim izni ayarlardan açılabilir.")).finally(sync);
     const state = AppState.addEventListener("change", next => { if (next === "active") sync(); });
     return () => { alive = false; state.remove(); cleanup.forEach(fn => fn()); };
   }, [user?.uid, loading, navigation?.key]);

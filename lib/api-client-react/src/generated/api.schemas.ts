@@ -21,11 +21,22 @@ export interface PushTestInput {
   installationId: string;
 }
 
+export interface PushMessageInput {
+  /**
+     * @minLength 1
+     * @maxLength 200
+     * @pattern ^[A-Za-z0-9_-]+$
+     */
+  messageId: string;
+}
+
 export interface PushPreferences {
   messages: boolean;
   newChapters: boolean;
   comments: boolean;
   qa: boolean;
+  social?: boolean;
+  publication?: boolean;
 }
 
 export interface PushRevocation {

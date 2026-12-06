@@ -21,6 +21,7 @@ import {
 } from "firebase/firestore";
 import { auth, db } from "./firebase";
 import { hasStoryLike, setStoryLike } from "@workspace/story-reactions";
+import { notifyNewMessage, notifyPushEvent } from "./push-notifications";
 
 // ─── Tipler ───────────────────────────────────────────────────────────────────
 
@@ -203,7 +204,18 @@ export async function incrementStoryRead(storyId: string): Promise<void> {
 }
 
 export async function likeStory(storyId: string, uid: string): Promise<boolean> {
-  return setStoryLike(db, storyId, uid, true);
+  const changed = await setStoryLike(db, storyId, uid, true);
+  if (changed) {
+    void (async () => {
+      const story = (await getDoc(doc(db, "stories", storyId))).data();
+      const sender = auth.currentUser;
+      if (story && sender?.uid === uid) await createNotification({
+        recipientId: story.authorId, senderId: uid, senderName: sender.displayName ?? "",
+        senderAvatar: sender.photoURL ?? "", type: "like", storyId, storyTitle: story.title,
+      });
+    })().catch(() => console.warn("[push] Beğeni bildirimi gönderilemedi."));
+  }
+  return changed;
 }
 
 export async function unlikeStory(storyId: string, uid: string): Promise<boolean> {
@@ -265,6 +277,7 @@ export async function createChapter(data: {
     chapterCount: increment(1),
     updatedAt: serverTimestamp(),
   });
+  if (data.status === "published") void notifyPushEvent("chapters", ref.id);
   return ref.id;
 }
 
@@ -277,6 +290,7 @@ export async function updateChapter(
     update.wordCount = data.content.trim().split(/\s+/).filter(Boolean).length;
   }
   await updateDoc(doc(db, "chapters", chapterId), update);
+  if (data.status === "published") void notifyPushEvent("chapters", chapterId);
 }
 
 // ─── Mesajlar ────────────────────────────────────────────────────────────────
@@ -288,6 +302,15 @@ export function listenConversations(uid: string, callback: (convs: Conversation[
       .map((d) => ({ id: d.id, ...d.data() } as Conversation))
       .sort((a, b) => ((b.lastMessageAt as any)?.seconds ?? 0) - ((a.lastMessageAt as any)?.seconds ?? 0));
     callback(sorted);
+  });
+}
+
+export function listenConversation(
+  conversationId: string,
+  callback: (conversation: Conversation | null) => void,
+) {
+  return onSnapshot(doc(db, "conversations", conversationId), (snap) => {
+    callback(snap.exists() ? ({ id: snap.id, ...snap.data() } as Conversation) : null);
   });
 }
 
@@ -325,7 +348,7 @@ export async function sendMessage(
     receiverId: string;
   }
 ): Promise<void> {
-  await addDoc(collection(db, "messages"), {
+  const ref = await addDoc(collection(db, "messages"), {
     conversationId,
     senderId: data.senderId,
     senderName: data.senderName,
@@ -346,6 +369,7 @@ export async function sendMessage(
     lastMessageAt: serverTimestamp(),
     [`unreadCount.${data.receiverId}`]: increment(1),
   });
+  void notifyNewMessage(ref.id);
 }
 
 export async function getOrCreateConversation(
@@ -672,6 +696,7 @@ export async function addInlineComment(data: Omit<InlineComment, "id" | "created
     createdAt: serverTimestamp(),
   });
   await updateDoc(doc(db, "stories", data.storyId), { commentCount: increment(1) });
+  void notifyPushEvent("inlineComments", ref.id);
   return ref.id;
 }
 
@@ -692,11 +717,12 @@ export async function createNotification(data: {
   storyTitle?: string;
 }): Promise<void> {
   if (data.recipientId === data.senderId) return;
-  await addDoc(collection(db, "notifications"), {
+  const ref = await addDoc(collection(db, "notifications"), {
     ...data,
     read: false,
     createdAt: serverTimestamp(),
   });
+  void notifyPushEvent("notifications", ref.id);
 }
 
 // ─── KULLANICI ENGELLEME ──────────────────────────────────────────────────────
@@ -792,6 +818,7 @@ export async function updateChapterStatus(
     ...(categories ? { moderationCategories: categories } : {}),
     updatedAt: serverTimestamp(),
   });
+  if (status === "published") void notifyPushEvent("chapters", id);
 }
 
 export interface Report {
@@ -1013,7 +1040,7 @@ export async function sendModeratorDirective(params: {
   storyTitle?: string;
   message: string;
 }): Promise<void> {
-  await addDoc(collection(db, "notifications"), {
+  const ref = await addDoc(collection(db, "notifications"), {
     recipientId: params.recipientId,
     senderId: params.modUid,
     senderName: params.modName,
@@ -1025,4 +1052,5 @@ export async function sendModeratorDirective(params: {
     read: false,
     createdAt: serverTimestamp(),
   });
+  void notifyPushEvent("notifications", ref.id);
 }

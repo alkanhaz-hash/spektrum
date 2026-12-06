@@ -62,6 +62,9 @@ export const GetPushDeviceQueryParams = zod.object({
   "installationId": zod.coerce.string().regex(getPushDeviceQueryInstallationIdRegExp)
 })
 
+export const getPushDeviceResponsePreferencesSocialDefault = true;
+export const getPushDeviceResponsePreferencesPublicationDefault = true;
+
 export const GetPushDeviceResponse = zod.object({
   "registered": zod.boolean(),
   "enabled": zod.boolean(),
@@ -69,7 +72,9 @@ export const GetPushDeviceResponse = zod.object({
   "messages": zod.boolean(),
   "newChapters": zod.boolean(),
   "comments": zod.boolean(),
-  "qa": zod.boolean()
+  "qa": zod.boolean(),
+  "social": zod.boolean().default(getPushDeviceResponsePreferencesSocialDefault),
+  "publication": zod.boolean().default(getPushDeviceResponsePreferencesPublicationDefault)
 })
 })
 
@@ -83,7 +88,8 @@ export const registerPushDeviceBodyTokenMax = 4096;
 
 
 export const registerPushDeviceBodyTokenRegExp = new RegExp('^[A-Za-z0-9_:.-]+$');
-
+export const registerPushDeviceBodyPreferencesSocialDefault = true;
+export const registerPushDeviceBodyPreferencesPublicationDefault = true;
 
 export const RegisterPushDeviceBody = zod.object({
   "installationId": zod.string().regex(registerPushDeviceBodyInstallationIdRegExp),
@@ -95,9 +101,14 @@ export const RegisterPushDeviceBody = zod.object({
   "messages": zod.boolean(),
   "newChapters": zod.boolean(),
   "comments": zod.boolean(),
-  "qa": zod.boolean()
+  "qa": zod.boolean(),
+  "social": zod.boolean().default(registerPushDeviceBodyPreferencesSocialDefault),
+  "publication": zod.boolean().default(registerPushDeviceBodyPreferencesPublicationDefault)
 })
 })
+
+export const registerPushDeviceResponsePreferencesSocialDefault = true;
+export const registerPushDeviceResponsePreferencesPublicationDefault = true;
 
 export const RegisterPushDeviceResponse = zod.object({
   "registered": zod.boolean(),
@@ -106,7 +117,9 @@ export const RegisterPushDeviceResponse = zod.object({
   "messages": zod.boolean(),
   "newChapters": zod.boolean(),
   "comments": zod.boolean(),
-  "qa": zod.boolean()
+  "qa": zod.boolean(),
+  "social": zod.boolean().default(registerPushDeviceResponsePreferencesSocialDefault),
+  "publication": zod.boolean().default(registerPushDeviceResponsePreferencesPublicationDefault)
 })
 })
 
@@ -136,6 +149,21 @@ export const TestPushDeviceBody = zod.object({
 })
 
 export const TestPushDeviceResponse = zod.object({
+  "accepted": zod.boolean()
+})
+
+
+export const sendMessagePushBodyMessageIdMax = 200;
+
+
+export const sendMessagePushBodyMessageIdRegExp = new RegExp('^[A-Za-z0-9_-]+$');
+
+
+export const SendMessagePushBody = zod.object({
+  "messageId": zod.string().min(1).max(sendMessagePushBodyMessageIdMax).regex(sendMessagePushBodyMessageIdRegExp)
+})
+
+export const SendMessagePushResponse = zod.object({
   "accepted": zod.boolean()
 })
 

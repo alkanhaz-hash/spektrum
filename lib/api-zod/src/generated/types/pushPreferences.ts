@@ -11,4 +11,6 @@ export interface PushPreferences {
   newChapters: boolean;
   comments: boolean;
   qa: boolean;
+  social?: boolean;
+  publication?: boolean;
 }

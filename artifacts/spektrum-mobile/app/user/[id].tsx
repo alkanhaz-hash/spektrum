@@ -295,7 +295,10 @@ export default function UserProfileScreen() {
         { [user.uid]: myProfile.displayName, [id]: profile.displayName },
         { [user.uid]: myProfile.avatarUrl ?? "", [id]: profile.avatarUrl ?? "" }
       );
-      router.push({ pathname: "/chat/[id]", params: { id: convId } });
+      router.push({
+        pathname: "/chat/[id]",
+        params: { id: convId, otherUid: id, otherName: profile.displayName },
+      });
     } catch {
       Alert.alert("Hata", "Konuşma başlatılamadı.");
     } finally {

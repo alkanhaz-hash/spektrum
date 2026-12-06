@@ -12,6 +12,9 @@ const db = getFirestore();
 export const pushMessage = onDocumentCreated({ document: "messages/{id}", retry: true }, async e => {
   if (e.data) await fanout(db, "messages", e.params.id, Date.parse(e.time));
 });
+export const pushActivity = onDocumentCreated({ document: "notifications/{id}", retry: true }, async e => {
+  if (e.data) await fanout(db, "notifications", e.params.id, Date.parse(e.time));
+});
 export const pushComment = onDocumentCreated({ document: "inlineComments/{id}", retry: true }, async e => {
   if (e.data) await fanout(db, "inlineComments", e.params.id, Date.parse(e.time));
 });

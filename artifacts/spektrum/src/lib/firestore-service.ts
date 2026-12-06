@@ -24,6 +24,8 @@ import { auth, db } from "./firebase";
 import { getImportFingerprint, importSourceId, validateImportPreview, type BookImportPreview } from "./book-import";
 import { saveImportedBook } from "./book-import-service";
 import { hasStoryLike, setStoryLike } from "@workspace/story-reactions";
+import { sendMessagePush } from "@workspace/api-client-react";
+import { notifyPushEvent } from "./push-events";
 import type { UserProfile } from "./auth-service";
 
 // ─── TYPES ───────────────────────────────────────────────────────────────────
@@ -417,6 +419,7 @@ export async function createChapter(data: Omit<Chapter, "id" | "createdAt" | "up
     chapterCount: increment(1),
     updatedAt: serverTimestamp(),
   });
+  if (data.status === "published") void notifyPushEvent("chapters", ref.id);
   return ref.id;
 }
 
@@ -447,6 +450,7 @@ export async function updateChapterStatus(id: string, status: Chapter["status"],
     ...(categories ? { moderationCategories: categories } : {}),
     updatedAt: serverTimestamp(),
   });
+  if (status === "published") void notifyPushEvent("chapters", id);
 }
 
 export async function updateChapter(id: string, data: { title: string; content: string; status: Chapter["status"]; wordCount?: number; moderationCategories?: string[]; isPaid?: boolean; price?: number }) {
@@ -454,6 +458,7 @@ export async function updateChapter(id: string, data: { title: string; content: 
     ...data,
     updatedAt: serverTimestamp(),
   });
+  if (data.status === "published") void notifyPushEvent("chapters", id);
 }
 
 export async function getPendingChapters(): Promise<(Chapter & { storyTitle?: string })[]> {
@@ -474,6 +479,7 @@ export async function addInlineComment(data: Omit<InlineComment, "id" | "created
     createdAt: serverTimestamp(),
   });
   await updateDoc(doc(db, "stories", data.storyId), { commentCount: increment(1) });
+  void notifyPushEvent("inlineComments", ref.id);
   return ref.id;
 }
 
@@ -587,6 +593,18 @@ export async function sendMessage(data: Omit<Message, "id" | "createdAt">) {
   };
   if (otherId) convUpdate[`unreadCount.${otherId}`] = increment(1);
   await updateDoc(doc(db, "conversations", data.conversationId), convUpdate);
+  void (async () => {
+    try {
+      const currentUser = auth.currentUser;
+      if (!currentUser) return;
+      await sendMessagePush(
+        { messageId: ref.id },
+        { headers: { Authorization: `Bearer ${await currentUser.getIdToken()}` } },
+      );
+    } catch {
+      console.warn("[push] Yeni mesaj bildirimi gönderilemedi.");
+    }
+  })();
   return ref.id;
 }
 
@@ -802,7 +820,8 @@ export interface SpektrumNotification {
 
 export async function createNotification(data: Omit<SpektrumNotification, "id" | "createdAt" | "read">): Promise<void> {
   if (data.recipientId === data.senderId) return;
-  await addDoc(collection(db, "notifications"), { ...data, read: false, createdAt: serverTimestamp() });
+  const ref = await addDoc(collection(db, "notifications"), { ...data, read: false, createdAt: serverTimestamp() });
+  void notifyPushEvent("notifications", ref.id);
 }
 
 export function getNotifications(userId: string, callback: (notifs: SpektrumNotification[]) => void): () => void {

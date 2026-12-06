@@ -161,6 +161,28 @@ paths:
         "404": { description: No enabled device belonging to caller }
         "429": { description: Wait before another test }
         "503": { description: FCM unavailable or not configured }
+  /push/message:
+    post:
+      operationId: sendMessagePush
+      tags: [push]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PushMessageInput"
+      responses:
+        "200":
+          description: Message push request accepted; device preferences and blocks are enforced
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PushAcknowledgement" }
+        "400": { description: Invalid message identifier }
+        "401": { description: Sign in required }
+        "403": { description: Message does not belong to caller or account unavailable }
+        "404": { description: Message or conversation not found }
+        "429": { description: Request limit }
+        "503": { description: FCM unavailable or not configured }
   /reading-analytics/observations:
     post:
       operationId: recordReadingObservation
@@ -356,6 +378,12 @@ components:
       required: [installationId]
       properties:
         installationId: { type: string, pattern: "^[a-f0-9]{32}$" }
+    PushMessageInput:
+      type: object
+      additionalProperties: false
+      required: [messageId]
+      properties:
+        messageId: { type: string, minLength: 1, maxLength: 200, pattern: "^[A-Za-z0-9_-]+$" }
     PushPreferences:
       type: object
       additionalProperties: false
@@ -365,6 +393,8 @@ components:
         newChapters: { type: boolean }
         comments: { type: boolean }
         qa: { type: boolean }
+        social: { type: boolean, default: true }
+        publication: { type: boolean, default: true }
     PushRevocation:
       type: object
       additionalProperties: false

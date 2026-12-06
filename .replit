@@ -98,6 +98,9 @@ VITE_FIREBASE_PROJECT_ID = "spektrum-5c7cc"
 VITE_FIREBASE_STORAGE_BUCKET = "spektrum-5c7cc.firebasestorage.app"
 R2_BUCKET_NAME = "spektrumses"
 
+[userenv.production]
+SPEKTRUM_PUSH_DELIVERY_ENABLED = "true"
+
 [nix]
 channel = "stable-25_05"
-packages = ["ffmpeg"]
+packages = ["ffmpeg", "jdk21"]

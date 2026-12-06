@@ -27,6 +27,7 @@ import type {
   ModerationResult,
   PushAcknowledgement,
   PushDeviceState,
+  PushMessageInput,
   PushRegistration,
   PushRevocation,
   PushTestInput,
@@ -603,6 +604,71 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getTestPushDeviceMutationOptions(options));
+    }
+
+export const getSendMessagePushUrl = () => {
+
+
+
+
+  return `/api/push/message`
+}
+
+export const sendMessagePush = async (pushMessageInput: PushMessageInput, options?: RequestInit): Promise<PushAcknowledgement> => {
+
+  return customFetch<PushAcknowledgement>(getSendMessagePushUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      pushMessageInput,)
+  }
+);}
+
+
+
+
+export const getSendMessagePushMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendMessagePush>>, TError,{data: BodyType<PushMessageInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof sendMessagePush>>, TError,{data: BodyType<PushMessageInput>}, TContext> => {
+
+const mutationKey = ['sendMessagePush'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof sendMessagePush>>, {data: BodyType<PushMessageInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  sendMessagePush(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SendMessagePushMutationResult = NonNullable<Awaited<ReturnType<typeof sendMessagePush>>>
+    export type SendMessagePushMutationBody = BodyType<PushMessageInput>
+    export type SendMessagePushMutationError = ErrorType<void>
+
+    export const useSendMessagePush = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendMessagePush>>, TError,{data: BodyType<PushMessageInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof sendMessagePush>>,
+        TError,
+        {data: BodyType<PushMessageInput>},
+        TContext
+      > => {
+      return useMutation(getSendMessagePushMutationOptions(options));
     }
 
 export const getRecordReadingObservationUrl = () => {

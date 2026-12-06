@@ -10,3 +10,4 @@
 - [Android Google girişi](android-google-sign-in.md) — sessiz cancelled sonucu gerçek iptal olmayabilir; web başarısı Play girişini doğrulamaz.
 - [Expo önizleme izleyicisi](expo-preview-watchers.md) — test görsellerinin geçici kopya dizinleri Metro izleyicisini düşürebilir; uygulama kaynaklarından ayrı tut.
 - [Android ses seçimi](android-audio-picker.md) — dahili mikrofon kaydı telefonda doğrulandı; sistem dosya seçicisi ayrı doğrulanmalı.
+- [Firebase emülatör Java sürümü](firebase-emulator-java.md) — Firebase CLI emülatör testleri JDK 21+ ister; GraalVM modülü Java 19 sağlayabildiğinden sürümü doğrula.

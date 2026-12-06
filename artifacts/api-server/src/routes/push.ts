@@ -1,13 +1,32 @@
 import { Router } from "express";
 import { getMessaging } from "firebase-admin/messaging";
 import { Timestamp } from "firebase-admin/firestore";
-import { GetPushDeviceResponse, RegisterPushDeviceBody, DisablePushDeviceBody, TestPushDeviceBody } from "@workspace/api-zod";
-import { PushError, deviceState, registerDevice, revokeDevice, activeAccount } from "@workspace/push-notifications/server";
-import { messageFor } from "@workspace/push-notifications/delivery";
+import { GetPushDeviceResponse, RegisterPushDeviceBody, DisablePushDeviceBody, TestPushDeviceBody, SendMessagePushBody } from "@workspace/api-zod";
+import { PushError, deviceState, registerDevice, revokeDevice, activeAccount, hash } from "@workspace/push-notifications/server";
+import { deliver, messageFor, type Job } from "@workspace/push-notifications/delivery";
 import { adminAuth, adminDb } from "../lib/firebase-admin";
 import { logger } from "../lib/logger";
+import { dispatchPushEvent } from "../lib/push-events";
 
 const router = Router();
+const eventHandler: import("express").RequestHandler = async (req, res) => {
+  try {
+    const actor = await uid(req.headers.authorization);
+    requireDeliveryReady();
+    const { source, sourceId } = req.body ?? {};
+    if (Object.keys(req.body ?? {}).some(k => !["source", "sourceId"].includes(k))
+      || !["chapters", "inlineComments", "anonymousQuestionsV2", "notifications"].includes(source)
+      || typeof sourceId !== "string" || !/^[A-Za-z0-9_-]{1,200}$/.test(sourceId)) {
+      throw new PushError(400, "Geçersiz bildirim.");
+    }
+    // Anonymous QA senders intentionally have no public profile; their private
+    // identity record is checked in dispatchPushEvent instead.
+    const profile = await adminDb().doc(`users/${actor}`).get();
+    if (profile.exists || source !== "anonymousQuestionsV2") await activeAccount(adminDb(), actor);
+    await dispatchPushEvent(adminDb(), source, sourceId, actor);
+    res.json({ accepted: true });
+  } catch (e) { failure(res, e); }
+};
 const limits = new Map<string, { count: number; until: number }>();
 router.use("/push", (req, res, next) => {
   res.setHeader("Cache-Control", "no-store");
@@ -19,6 +38,7 @@ router.use("/push", (req, res, next) => {
   }
   limits.set(key, window); next();
 });
+router.post("/push/event", eventHandler);
 async function uid(header: string | undefined) {
   if (!header?.startsWith("Bearer ")) throw new PushError(401, "Giriş yapmalısın.");
   try { return (await adminAuth().verifyIdToken(header.slice(7), true)).uid; }
@@ -80,6 +100,44 @@ router.post("/push/test", async (req, res) => {
     await getMessaging(adminAuth().app).send(messageFor(actor, token, "spektrum-test", {
       mode: "test", targetId: "settings", body: "Deneme bildirimi. Telefon bildirimlerin hazır.",
     }));
+    res.json({ accepted: true });
+  } catch (e) { failure(res, e); }
+});
+router.post("/push/message", async (req, res) => {
+  try {
+    const actor = await uid(req.headers.authorization);
+    requireDeliveryReady();
+    const body = SendMessagePushBody.strict().safeParse(req.body);
+    if (!body.success) throw new PushError(400, "Geçersiz mesaj.");
+
+    const db = adminDb();
+    await activeAccount(db, actor);
+    const messageSnapshot = await db.doc(`messages/${body.data.messageId}`).get();
+    if (!messageSnapshot.exists) throw new PushError(404, "Mesaj bulunamadı.");
+    const message = messageSnapshot.data()!;
+    if (message.senderId !== actor) throw new PushError(403, "Bu mesaj için bildirim gönderemezsin.");
+    if (typeof message.conversationId !== "string") throw new PushError(404, "Konuşma bulunamadı.");
+
+    const conversation = (await db.doc(`conversations/${message.conversationId}`).get()).data();
+    const participants = conversation?.participants;
+    if (!Array.isArray(participants) || participants.length !== 2 || !participants.includes(actor)) {
+      throw new PushError(404, "Konuşma bulunamadı.");
+    }
+    const recipientId = participants.find((participant: unknown) => participant !== actor);
+    if (typeof recipientId !== "string") throw new PushError(404, "Alıcı bulunamadı.");
+
+    const now = Date.now();
+    const createdAt = typeof message.createdAt?.toMillis === "function" ? message.createdAt : Timestamp.fromMillis(now);
+    const job: Job = {
+      source: "messages",
+      sourceId: body.data.messageId,
+      recipientId,
+      kind: "messages",
+      createdAt,
+      expiresAt: Timestamp.fromMillis(createdAt.toMillis() + 86_400_000),
+    };
+    const jobId = hash(`messages:${body.data.messageId}:messages:${recipientId}`);
+    await deliver(db, getMessaging(adminAuth().app), jobId, job, now);
     res.json({ accepted: true });
   } catch (e) { failure(res, e); }
 });

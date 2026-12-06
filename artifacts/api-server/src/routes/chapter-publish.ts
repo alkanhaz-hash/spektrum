@@ -3,6 +3,7 @@ import { FieldValue } from "firebase-admin/firestore";
 import { adminAuth, adminDb } from "../lib/firebase-admin";
 import { validAudioId } from "../lib/chapter-audio-core";
 import { moderateTextContent } from "./moderation";
+import { dispatchPushEvent } from "../lib/push-events";
 
 export function createChapterPublishRouter(services = { auth: adminAuth, db: adminDb }) {
   const router = Router();
@@ -56,6 +57,10 @@ export function createChapterPublishRouter(services = { auth: adminAuth, db: adm
       });
       if (outcome.denied) { res.status(403).json({ error: "Yalnızca kendi kitabındaki bölümleri yayınlayabilirsin." }); return; }
       const { denied: _, ...result } = outcome;
+      if (result.action === "approved") {
+        void dispatchPushEvent(db, "chapters", chapterRef.id, uid)
+          .catch(() => req.log.warn("New chapter push delivery failed"));
+      }
       res.json({ ...result, chapterId: chapterRef.id });
     } catch (error) {
       req.log.error({ message: error instanceof Error ? error.message : "Unknown publish failure" }, "Chapter publication failed");
