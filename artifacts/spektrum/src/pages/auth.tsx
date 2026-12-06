@@ -11,6 +11,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
 import { isNicknameTaken } from "@/lib/auth-service";
 import { useLocale } from "@/contexts/LocaleContext";
+import { formatBirthDateInput, isBirthDateUnder13, parseBirthDateInput } from "@/lib/birth-date";
 import { SiGoogle } from "react-icons/si";
 import { Mail, CheckCircle, ArrowLeft, Check, X, Loader2 } from "lucide-react";
 
@@ -28,7 +29,7 @@ function googleErrorMsg(code: string, fallback: string): string {
 
 export default function AuthPage() {
   const [, setLocation] = useLocation();
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
   const { toast } = useToast();
   const { user, loading: authLoading } = useAuth();
   const [loading, setLoading] = useState(false);
@@ -90,8 +91,8 @@ export default function AuthPage() {
   const passwordStrengthColor = ["", "bg-red-500", "bg-orange-500", "bg-yellow-500", "bg-green-500", "bg-emerald-500"][passwordStrength];
 
   // Yaş kontrolü
-  const minBirthDate = new Date(Date.now() - 13 * 365.25 * 24 * 60 * 60 * 1000).toISOString().split("T")[0];
-  const isTooYoung = regBirthDate ? regBirthDate > minBirthDate : false;
+  const birthDateIso = parseBirthDateInput(regBirthDate);
+  const isTooYoung = regBirthDate ? isBirthDateUnder13(regBirthDate) : false;
 
   const [resetEmail, setResetEmail] = useState("");
 
@@ -123,6 +124,10 @@ export default function AuthPage() {
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!birthDateIso) {
+      toast({ title: "Doğum tarihi", description: "Tarihi GG.AA.YYYY biçiminde gir.", variant: "destructive" });
+      return;
+    }
     if (nicknameStatus === "taken") {
       toast({ title: "Takma ad alınmış", description: "Farklı bir takma ad seç.", variant: "destructive" });
       return;
@@ -133,7 +138,7 @@ export default function AuthPage() {
     }
     setLoading(true);
     try {
-      await registerUser(regEmail, regPassword, regName, regBirthDate, regGender, {
+      await registerUser(regEmail, regPassword, regName, birthDateIso, regGender, {
         termsAccepted,
         kvkkAcknowledged: kvkkAccepted,
       });
@@ -366,11 +371,13 @@ export default function AuthPage() {
                       <Label htmlFor="reg-birth">{t("Doğum Tarihi")}</Label>
                       <Input
                         id="reg-birth"
-                        type="date"
+                        type="text"
+                        inputMode="numeric"
                         value={regBirthDate}
-                        onChange={e => setRegBirthDate(e.target.value)}
+                        onChange={e => setRegBirthDate(formatBirthDateInput(e.target.value))}
                         required
-                        max={minBirthDate}
+                        maxLength={10}
+                        placeholder={locale === "en" ? "DD.MM.YYYY" : "GG.AA.YYYY"}
                         className="bg-background/50"
                       />
                       {isTooYoung

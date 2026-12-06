@@ -13,6 +13,24 @@ import { StatusBar } from "@/components/StatusBar";
 import { useLocale } from "@/contexts/LocaleContext";
 import { translateGenre } from "@workspace/spektrum-i18n";
 
+const GENRE_PHOTOS: Record<string, string> = {
+  Fantastik: "/genre-images/genre-fantastik.jpg",
+  Romantik: "/genre-images/genre-romantik.jpg",
+  Gizem: "/genre-images/genre-gizem.jpg",
+  Korku: "/genre-images/genre-korku.jpg",
+  "Bilim Kurgu": "/genre-images/genre-bilim-kurgu.jpg",
+  Macera: "/genre-images/genre-macera.jpg",
+  Dram: "/genre-images/genre-dram.jpg",
+  Psikolojik: "/genre-images/genre-psikolojik.jpg",
+  Tarihi: "/genre-images/genre-tarihi.jpg",
+  Gençlik: "/genre-images/genre-genclik.jpg",
+  Gerilim: "/genre-images/genre-gerilim.jpg",
+  Komedi: "/genre-images/genre-komedi.jpg",
+  Şiir: "/genre-images/genre-siir.jpg",
+  Deneme: "/genre-images/genre-deneme.jpg",
+  Spor: "/genre-images/genre-spor.jpg",
+};
+
 export default function HomePage() {
   const { locale, t } = useLocale();
   const { data: trending, isLoading: trendingLoading, isError: trendingError } = useGetTrendingStories();
@@ -127,12 +145,24 @@ export default function HomePage() {
         {/* Genres */}
         <section className="mb-16">
           <h2 className="text-2xl font-bold font-serif mb-6">{t("Kategoriler")}</h2>
-          <div className="flex flex-wrap gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
             {GENRES.map(genre => (
-              <Link key={genre} href={`/discover?genre=${genre}`}>
-                <Badge variant="outline" className="px-4 py-2 hover:bg-primary hover:text-primary-foreground transition-colors cursor-pointer text-sm">
+              <Link
+                key={genre}
+                href={`/discover?genre=${encodeURIComponent(genre)}`}
+                aria-label={`${translateGenre(locale, genre)} hikâyelerini keşfet`}
+                className="group relative isolate flex aspect-[1.65] items-end overflow-hidden rounded-xl border border-border/50 bg-muted shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                <img
+                  src={GENRE_PHOTOS[genre] ?? GENRE_PHOTOS.Fantastik}
+                  alt=""
+                  loading="lazy"
+                  className="absolute inset-0 z-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                />
+                <div className="absolute inset-0 z-10 bg-gradient-to-t from-black/80 via-black/15 to-transparent" />
+                <span className="relative z-20 p-3 text-sm font-semibold text-white drop-shadow-md">
                   {translateGenre(locale, genre)}
-                </Badge>
+                </span>
               </Link>
             ))}
           </div>

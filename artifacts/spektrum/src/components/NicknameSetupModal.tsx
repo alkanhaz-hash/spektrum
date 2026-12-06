@@ -6,6 +6,7 @@ import { updateDoc, doc, serverTimestamp } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useToast } from "@/hooks/use-toast";
 import { Link } from "wouter";
+import { formatBirthDateInput, isBirthDateUnder13, parseBirthDateInput } from "@/lib/birth-date";
 
 interface Props {
   uid: string;
@@ -67,10 +68,10 @@ export function NicknameSetupModal({ uid, onComplete }: Props) {
   const nicknameValid = trimmed.length >= 3 && trimmed.length <= 30;
 
   // Yaş kontrolü
-  const minBirthDate = new Date(Date.now() - 13 * 365.25 * 24 * 60 * 60 * 1000).toISOString().split("T")[0];
-  const isTooYoung = birthDate ? birthDate > minBirthDate : false;
+  const birthDateIso = parseBirthDateInput(birthDate);
+  const isTooYoung = birthDate ? isBirthDateUnder13(birthDate) : false;
 
-  const canSubmit = nicknameValid && nicknameStatus === "available" && birthDate && !isTooYoung && gender && termsAccepted && kvkkAccepted && !saving;
+  const canSubmit = nicknameValid && nicknameStatus === "available" && birthDateIso && !isTooYoung && gender && termsAccepted && kvkkAccepted && !saving;
 
   // Debounced nickname kontrolü
   useEffect(() => {
@@ -98,7 +99,7 @@ export function NicknameSetupModal({ uid, onComplete }: Props) {
       await updateDoc(doc(db, "users", uid), {
         displayName: trimmed,
         nicknameSet: true,
-        birthDate,
+        birthDate: birthDateIso!,
         gender,
         termsAcceptedAt: serverTimestamp(),
         termsVersion: "2025-06",
@@ -182,10 +183,12 @@ export function NicknameSetupModal({ uid, onComplete }: Props) {
                 </span>
               </label>
               <input
-                type="date"
+                type="text"
+                inputMode="numeric"
                 value={birthDate}
-                onChange={e => setBirthDate(e.target.value)}
-                max={minBirthDate}
+                onChange={e => setBirthDate(formatBirthDateInput(e.target.value))}
+                maxLength={10}
+                placeholder="GG.AA.YYYY"
                 className="w-full bg-background border border-border rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all"
               />
               {isTooYoung

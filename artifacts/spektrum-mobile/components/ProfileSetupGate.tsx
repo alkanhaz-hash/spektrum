@@ -7,6 +7,7 @@ import { useLocale } from "@/contexts/LocaleContext";
 import { useColors } from "@/hooks/useColors";
 import { completeGoogleProfile, logoutUser } from "@/lib/auth-service";
 import { needsProfileSetup } from "@/lib/profile-setup";
+import { formatBirthDateInput, parseBirthDateInput } from "@/lib/birth-date";
 
 export default function ProfileSetupGate() {
   const { user, profile } = useAuth();
@@ -21,7 +22,7 @@ export default function ProfileSetupGate() {
 function SetupForm({ uid, visible }: { uid: string; visible: boolean }) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
   const [displayName, setDisplayName] = useState("");
   const [birthDate, setBirthDate] = useState("");
   const [gender, setGender] = useState("");
@@ -33,7 +34,9 @@ function SetupForm({ uid, visible }: { uid: string; visible: boolean }) {
     if (saving) return;
     setSaving(true); setError("");
     try {
-      await completeGoogleProfile(uid, { displayName, birthDate, gender, termsAccepted, kvkkAcknowledged });
+      const birthDateIso = parseBirthDateInput(birthDate);
+      if (!birthDateIso) throw new Error("Doğum tarihini GG.AA.YYYY biçiminde gir.");
+      await completeGoogleProfile(uid, { displayName, birthDate: birthDateIso, gender, termsAccepted, kvkkAcknowledged });
     } catch (e) {
       setError(e instanceof Error ? e.message : t("Bilgiler kaydedilemedi, tekrar dene."));
     } finally { setSaving(false); }
@@ -53,9 +56,10 @@ function SetupForm({ uid, visible }: { uid: string; visible: boolean }) {
         <Text style={{ color: colors.foreground }}>{t("Takma ad")}</Text>
         <TextInput accessibilityLabel={t("Takma ad")} value={displayName} onChangeText={setDisplayName}
           editable={!saving} maxLength={30} autoCapitalize="none" style={input} />
-        <Text style={{ color: colors.foreground }}>{t("Doğum tarihi (YYYY-AA-GG)")}</Text>
-        <TextInput accessibilityLabel={t("Doğum tarihi (YYYY-AA-GG)")} value={birthDate} onChangeText={setBirthDate}
-          editable={!saving} maxLength={10} placeholder="YYYY-MM-DD" placeholderTextColor={colors.mutedForeground}
+        <Text style={{ color: colors.foreground }}>{t("Doğum tarihi (GG.AA.YYYY)")}</Text>
+        <TextInput accessibilityLabel={t("Doğum tarihi (GG.AA.YYYY)")} value={birthDate}
+          onChangeText={(value) => setBirthDate(formatBirthDateInput(value))}
+          editable={!saving} maxLength={10} placeholder={locale === "en" ? "DD.MM.YYYY" : "GG.AA.YYYY"} placeholderTextColor={colors.mutedForeground}
           keyboardType="numbers-and-punctuation" style={input} />
         <Text style={{ color: colors.mutedForeground, marginBottom: 14 }}>{t("En az 13 yaşında olmalısın.")}</Text>
         <Text style={{ color: colors.foreground }}>{t("Cinsiyet")}</Text>

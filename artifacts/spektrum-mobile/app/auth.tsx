@@ -20,6 +20,7 @@ import { googleSignInError, signInWithGoogle } from "@/lib/google-sign-in";
 import { useColors } from "@/hooks/useColors";
 import { useLocale } from "@/contexts/LocaleContext";
 import { LanguagePicker } from "@/components/LanguagePicker";
+import { formatBirthDateInput, parseBirthDateInput } from "@/lib/birth-date";
 
 type Tab = "login" | "register" | "forgot";
 
@@ -27,7 +28,7 @@ const GENDERS = ["Kadın", "Erkek", "Belirtmek istemiyorum"];
 
 export default function AuthScreen() {
   const colors = useColors();
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<Tab>("login");
 
@@ -89,6 +90,7 @@ export default function AuthScreen() {
   };
 
   const handleRegister = async () => {
+    const birthDateIso = parseBirthDateInput(birthDate);
     if (!email.trim() || !password.trim() || !displayName.trim()) {
       setError("Tüm alanları doldurun.");
       return;
@@ -97,8 +99,8 @@ export default function AuthScreen() {
       setError("Kayıt olmak için Kullanıcı Sözleşmesi'ni ve KVKK Aydınlatma Metni'ni onaylamalısın.");
       return;
     }
-    if (!birthDate.match(/^\d{4}-\d{2}-\d{2}$/)) {
-      setError("Doğum tarihi YYYY-AA-GG formatında girin.");
+    if (!birthDateIso) {
+      setError("Doğum tarihini GG.AA.YYYY biçiminde girin.");
       return;
     }
     if (password.length < 6) {
@@ -108,7 +110,7 @@ export default function AuthScreen() {
     setLoading(true);
     setError("");
     try {
-      await registerUser(email.trim(), password, displayName.trim(), birthDate, gender, {
+      await registerUser(email.trim(), password, displayName.trim(), birthDateIso, gender, {
         termsAccepted,
         kvkkAcknowledged,
       });
@@ -252,10 +254,11 @@ export default function AuthScreen() {
                   <Feather name="calendar" size={16} color={colors.mutedForeground} style={s.inputIcon} />
                   <TextInput
                     style={s.input}
-                    placeholder={t("Doğum tarihi (YYYY-AA-GG)")}
+                    placeholder={locale === "en" ? "DD.MM.YYYY" : "GG.AA.YYYY"}
                     placeholderTextColor={colors.mutedForeground}
                     value={birthDate}
-                    onChangeText={setBirthDate}
+                    onChangeText={(value) => setBirthDate(formatBirthDateInput(value))}
+                    maxLength={10}
                     keyboardType="numbers-and-punctuation"
                   />
                 </View>

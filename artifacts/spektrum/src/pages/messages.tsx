@@ -2,12 +2,10 @@ import { AppLayout } from "@/components/layout/AppLayout";
 import { useParams, useLocation, Link } from "wouter";
 import { useEffect, useState, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Send, Image, Smile, ChevronLeft } from "lucide-react";
+import { Send, Smile, ChevronLeft } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/contexts/AuthContext";
 import { getConversations, listenMessages, sendMessage, markConversationRead, Conversation, Message, isMutuallyBlocked } from "@/lib/firestore-service";
-import { uploadMessageMedia } from "@/lib/storage-service";
-import { checkImageSafety } from "@/lib/nsfw-service";
 import { useToast } from "@/hooks/use-toast";
 
 const EMOJIS = ["😂", "❤️", "🔥", "👏", "😭", "🙌", "✨", "💜", "🎉", "😍", "🤩", "💯"];
@@ -24,7 +22,6 @@ export default function MessagesPage() {
   const [showEmoji, setShowEmoji] = useState(false);
   const [sending, setSending] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const activeConv = conversations.find(c => c.id === conversationId);
   const otherUid = activeConv?.participants.find(p => p !== user?.uid);
@@ -73,29 +70,6 @@ export default function MessagesPage() {
       setText("");
     } catch { toast({ title: "Hata", description: "Mesaj gönderilemedi.", variant: "destructive" }); }
     finally { setSending(false); }
-  };
-
-  const handleMediaUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file || !user || !profile || !conversationId) return;
-    if (profile.banned) {
-      toast({ title: "Hesabın askıya alındı", description: profile.banReason || "Askıya alınan hesaplar mesaj gönderemez.", variant: "destructive" });
-      e.target.value = "";
-      return;
-    }
-    setSending(true);
-    try {
-      const mediaType = file.type === "image/gif" ? "gif" : "image";
-      // Yükleme ÖNCESİ tarayıcıda moderasyon — uygunsuzsa hiç upload edilmez (sıfır kredi).
-      const check = await checkImageSafety(file);
-      if (!check.safe) {
-        toast({ title: "Medya uygun değil", description: "Görselde uygunsuz (cinsel/müstehcen) içerik tespit edildi.", variant: "destructive" });
-        return;
-      }
-      const url = await uploadMessageMedia(conversationId, user.uid, file);
-      await sendMessage({ conversationId, senderId: user.uid, senderName: profile.displayName, senderAvatar: profile.avatarUrl, text: "", mediaUrl: url, mediaType });
-    } catch { toast({ title: "Hata", description: "Medya gönderilemedi.", variant: "destructive" }); }
-    finally { setSending(false); e.target.value = ""; }
   };
 
   if (!user) return null;
@@ -198,10 +172,6 @@ export default function MessagesPage() {
                 <button onClick={() => setShowEmoji(v => !v)} className="text-muted-foreground hover:text-primary transition-colors" data-testid="button-emoji">
                   <Smile className="w-5 h-5" />
                 </button>
-                <button onClick={() => fileInputRef.current?.click()} className="text-muted-foreground hover:text-primary transition-colors" data-testid="button-media">
-                  <Image className="w-5 h-5" />
-                </button>
-                <input ref={fileInputRef} type="file" accept="image/*,image/gif" className="hidden" onChange={handleMediaUpload} />
                 <input value={text} onChange={e => setText(e.target.value)}
                   onKeyDown={e => e.key === "Enter" && !e.shiftKey && handleSend()}
                   placeholder="Mesajını yaz..."

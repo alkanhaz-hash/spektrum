@@ -325,6 +325,8 @@ const english: Record<string, string> = {
   "E-posta adresine bir doğrulama linki gönderdik. E-postanı doğruladıktan sonra giriş yapabilirsin.": "We sent a verification link to your email. Verify your address to log in.",
   "Kullanıcı Sözleşmesi'ni ve KVKK Aydınlatma Metni'ni onaylamalısın.": "You must accept the Terms of Service and Privacy Notice.",
   "Doğum tarihi (YYYY-AA-GG)": "Date of birth (YYYY-MM-DD)",
+  "Doğum tarihi (GG.AA.YYYY)": "Date of birth (DD.MM.YYYY)",
+  "Doğum tarihini GG.AA.YYYY biçiminde girin.": "Enter your date of birth as DD.MM.YYYY.",
   "Trend verisi yüklenemedi. Lütfen sayfayı yenile.": "Couldn't load trending stories. Please refresh the page.",
   "Henüz trend hikaye yok": "No trending stories yet",
   "Henüz yayınlanmış hikaye yok": "No published stories yet",

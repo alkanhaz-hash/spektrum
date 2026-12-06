@@ -15,7 +15,6 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router, useLocalSearchParams } from "expo-router";
 import { Feather } from "@expo/vector-icons";
-import * as ImagePicker from "expo-image-picker";
 import { useColors } from "@/hooks/useColors";
 import { useAuth } from "@/contexts/AuthContext";
 import {
@@ -25,8 +24,6 @@ import {
   isMutuallyBlocked,
   Message,
 } from "@/lib/firestore-service";
-import { uploadMessageMedia } from "@/lib/storage-service";
-import { checkImageSafety } from "@/lib/moderation-service";
 
 const EMOJIS = ["😂", "❤️", "🔥", "👏", "😭", "🙌", "✨", "💜", "🎉", "😍", "🤩", "💯"];
 
@@ -116,54 +113,6 @@ export default function ChatScreen() {
       });
     } catch { /* onSnapshot günceller */ }
     finally { setSending(false); }
-  };
-
-  const handlePickImage = async () => {
-    if (!user || !profile || !convId) return;
-    if (await checkSendBlocked()) return;
-
-    // Android's system photo picker does not require broad library access.
-    if (Platform.OS !== "android") {
-      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!permission.granted) {
-        Alert.alert("İzin Gerekli", "Fotoğraf göndermek için galeri iznine ihtiyaç var.");
-        return;
-      }
-    }
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      quality: 0.8,
-      allowsEditing: false,
-    });
-    if (result.canceled || !result.assets[0]) return;
-
-    setSending(true);
-    try {
-      const asset = result.assets[0];
-      const check = await checkImageSafety({
-        mimeType: asset.mimeType,
-        fileSize: asset.fileSize,
-        uri: asset.uri,
-      });
-      if (!check.safe && check.action === "rejected") {
-        Alert.alert("Görsel Uygun Değil", check.reason ?? "Bu görsel gönderilemez.");
-        return;
-      }
-      const url = await uploadMessageMedia(convId, user.uid, asset.uri);
-      await sendMessage(convId, {
-        senderId: user.uid,
-        senderName: profile.displayName,
-        senderAvatar: profile.avatarUrl ?? "",
-        text: "",
-        mediaUrl: url,
-        mediaType: "image",
-        receiverId: recipientUid,
-      });
-    } catch {
-      Alert.alert("Hata", "Fotoğraf gönderilemedi.");
-    } finally {
-      setSending(false);
-    }
   };
 
   const renderMessage = ({ item: msg }: { item: Message }) => {
@@ -274,14 +223,6 @@ export default function ChatScreen() {
             activeOpacity={0.7}
           >
             <Feather name="smile" size={22} color={showEmoji ? colors.primary : colors.mutedForeground} />
-          </TouchableOpacity>
-          <TouchableOpacity
-            onPress={handlePickImage}
-            style={styles.iconBtn}
-            activeOpacity={0.7}
-            disabled={sending}
-          >
-            <Feather name="image" size={22} color={colors.mutedForeground} />
           </TouchableOpacity>
           <TextInput
             style={[styles.input, { backgroundColor: colors.card, borderColor: colors.border, color: colors.foreground }]}

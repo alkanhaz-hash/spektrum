@@ -21,6 +21,7 @@ import { getTrendingStories, getPublishedStories, GENRES, Story } from "@/lib/fi
 import MobileStatusBar from "@/components/MobileStatusBar";
 import { useLocale } from "@/contexts/LocaleContext";
 import { translateGenre } from "@workspace/spektrum-i18n";
+import { getGenreImage } from "@/lib/genre-images";
 
 const { width: SCREEN_W } = Dimensions.get("window");
 const CARD_W = (SCREEN_W - 48) / 2;
@@ -299,13 +300,16 @@ export default function HomeScreen() {
             {GENRES.map((genre) => (
               <TouchableOpacity
                 key={genre}
-                style={[styles.genreChip, { borderColor: colors.border }]}
+                style={styles.genreCard}
                 onPress={() => router.push({ pathname: "/(tabs)/discover", params: { genre } })}
                 activeOpacity={0.7}
                 accessibilityRole="button"
                 accessibilityLabel={`${translateGenre(locale, genre)} ${t("hikâyeleri keşfet")}`}
+                accessibilityHint={t("Hikâyeleri ve türleri keşfet")}
               >
-                <Text style={[styles.genreChipText, { color: colors.foreground }]}>{translateGenre(locale, genre)}</Text>
+                <Image source={getGenreImage(genre)} style={StyleSheet.absoluteFill} resizeMode="cover" />
+                <LinearGradient colors={["transparent", "rgba(12,10,20,0.78)"]} style={styles.genreCardShade} />
+                <Text style={styles.genreCardText}>{translateGenre(locale, genre)}</Text>
               </TouchableOpacity>
             ))}
           </View>
@@ -537,18 +541,27 @@ const styles = StyleSheet.create({
   genreWrap: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: 8,
+    gap: 10,
   },
-  genreChip: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 20,
-    borderWidth: 1,
-    backgroundColor: "transparent",
+  genreCard: {
+    width: (SCREEN_W - 42) / 2,
+    height: 92,
+    borderRadius: 14,
+    overflow: "hidden",
+    justifyContent: "flex-end",
+    backgroundColor: "#282431",
   },
-  genreChipText: {
-    fontSize: 13,
-    fontFamily: "Inter_500Medium",
+  genreCardShade: {
+    ...StyleSheet.absoluteFillObject,
+  },
+  genreCardText: {
+    color: "#fff",
+    fontSize: 14,
+    fontFamily: "Inter_700Bold",
+    paddingHorizontal: 12,
+    paddingBottom: 11,
+    textShadowColor: "rgba(0,0,0,0.65)",
+    textShadowRadius: 4,
   },
 
   /* Stats */
