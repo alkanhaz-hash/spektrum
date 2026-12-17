@@ -196,3 +196,121 @@ mtime_ms = 1795986518941
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:b4daaf7c-898e-4f14-b630-1fba06ded765/fc7e3651-aadc-4af3-83c7-1100d13a30a2/c0bfb887-7a55-42cc-9a4b-a21c26eb6e6b"
 storage_version_token = "1795986754071058"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "X3s38PskCr4xyewIvb7rd"
+uri = "file://generated-artifacts/promo-test/tts_test.mp3"
+type = "audio"
+title = "tts test"
+description = "Text-to-speech audio: Merhaba, SPEKTRUM'a hoş geldin!"
+logical_id = "0b6e3856-d3a9-4b5e-ba39-891465669974"
+
+[[outputs]]
+id = "9rvkgMJGcamhkNIaREqLA"
+uri = "file://generated-artifacts/promo-test/music_test.mp3"
+type = "audio"
+title = "music test"
+description = "Generated music: Energetic modern upbeat electronic pop promo music, inspiring synths, crisp percussion, exciting build-up"
+logical_id = "950151e0-015a-4f9e-b6c8-1c239d592304"
+
+[[outputs]]
+id = "EdMTpf_j3Xpc9uxFk1IRs"
+uri = "file://generated-artifacts/promo/vo_s01.mp3"
+type = "audio"
+title = "vo s01"
+description = "Text-to-speech audio: Okumayı ve yazmayı bambaşka bir seviyeye taşımaya hazır mısın? Karşında SPEKTRUM! Başka hiçbir uygulamada bir arada bulamayacağın özelliklerle hızla büyüyen, yepyeni ve nezih ed…"
+logical_id = "cb7e9c5a-a883-4c91-87f8-794780abaec4"
+
+[[outputs]]
+id = "_RfhVRFMnY3wKA0kdqaJw"
+uri = "file://generated-artifacts/promo/vo_s02.mp3"
+type = "audio"
+title = "vo s02"
+description = "Text-to-speech audio: Story özelliğiyle okurlarınla anlık bağ kur! Kitabından alıntılar, sahne arkası anlar ve günlük paylaşımlarla takipçilerini hep heyecanlı tut."
+logical_id = "2ccd9c93-e309-40a8-b518-b2c6ea6c9ae4"
+
+[[outputs]]
+id = "55aIRV2BqsgWZBctKFs6q"
+uri = "file://generated-artifacts/promo/vo_s04.mp3"
+type = "audio"
+title = "vo s04"
+description = "Text-to-speech audio: İlham geldiğinde klavyeyle uğraşma! Konuşarak yazma özelliğiyle sadece anlat, SPEKTRUM sözlerini anında bölüme dönüştürsün."
+logical_id = "264f14a7-7fdf-466b-8d85-c9eba977bc31"
+
+[[outputs]]
+id = "KMh9ORTW0p9p1eI0M3tAD"
+uri = "file://generated-artifacts/promo/vo_s05.mp3"
+type = "audio"
+title = "vo s05"
+description = "Text-to-speech audio: Anonim soru cevap kartlarıyla takipçilerinin merak ettiği her şeyi yanıtla, eğlenceli paylaşımlarla etkileşimini katla!"
+logical_id = "716217c5-03c9-41e4-82c2-1ec926dd259d"
+
+[[outputs]]
+id = "w2xeFjEwdRjDs_T3n_Xh7"
+uri = "file://generated-artifacts/promo/vo_s07.mp3"
+type = "audio"
+title = "vo s07"
+description = "Text-to-speech audio: Her hafta düzenlenen Haftalık Yazar Seçme etkinliğiyle oylarını topla, öne çık ve binlerce yeni okura adını duyur!"
+logical_id = "b2592ecf-9f67-4c20-a226-26950c678fd5"
+
+[[outputs]]
+id = "FcP6W3uthhrKVjB1RxXcv"
+uri = "file://generated-artifacts/promo/vo_s03.mp3"
+type = "audio"
+title = "vo s03"
+description = "Text-to-speech audio: Uygulama içi mesajlaşma sayesinde sevdiğin yazarlarla ve okurlarla doğrudan sohbet et, fikir alışverişi yap ve kendi topluluğunu büyüt."
+logical_id = "6aaab7ff-e8b9-437f-9bf1-92219f7ceef3"
+
+[[outputs]]
+id = "NstUXwzEj3XN129HL8wgA"
+uri = "file://generated-artifacts/promo/vo_s09.mp3"
+type = "audio"
+title = "vo s09"
+description = "Text-to-speech audio: Tüm bu benzersiz özellikler tek bir nezih platformda buluşuyor. Ve en güzeli: İlk gelen yazarlara telif hakkı konusunda büyük ayrıcalıklar tanınıyor! Bu hızlı yükselişin kurucu …"
+logical_id = "0576c6a1-18c3-4f22-a5bc-57e6cb91fbe5"
+
+[[outputs]]
+id = "UjVWe-fXXRPUHmN09zjwE"
+uri = "file://generated-artifacts/promo/vo_s10.mp3"
+type = "audio"
+title = "vo s10"
+description = "Text-to-speech audio: SPEKTRUM seni bekliyor! Hemen indir, hikâyeni paylaş ve yerini bugünden al!"
+logical_id = "58e8f3ca-f724-4921-b84a-31e046f044ea"
+
+[[outputs]]
+id = "-X9-AvnFn9yK0VqLxJLj0"
+uri = "file://generated-artifacts/promo/vo_s06.mp3"
+type = "audio"
+title = "vo s06"
+description = "Text-to-speech audio: Satır arası yorumlarla okuma deneyimi canlanıyor! Okurlar her paragrafın altına anlık tepkilerini bırakıyor, hikâyen birlikte yaşanıyor."
+logical_id = "039504b7-500d-4dac-956f-2f0365ab3178"
+
+[[outputs]]
+id = "GExIKbcwQZ6OewhsRaxwh"
+uri = "file://generated-artifacts/promo/vo_s08.mp3"
+type = "audio"
+title = "vo s08"
+description = "Text-to-speech audio: Üstelik sesli kitap desteğiyle bölümlerini sadece okutma, dinlet! İster kendi sesini kaydet, ister hazır ses dosyanı tek dokunuşla yükle."
+logical_id = "de44365e-d7e7-472a-9898-1322f59db3b8"
+
+[[outputs]]
+id = "IAhlGNqWbXspV7G2E3Q6q"
+uri = "file://generated-artifacts/promo/music_bed.mp3"
+type = "audio"
+title = "spektrum promo music"
+description = "Generated music: Exciting, uplifting, modern energetic electronic pop promo trailer music for a sleek mobile app launch, sparkling synths, driving crisp beat, inspiring chord progression, clean moder…"
+logical_id = "d006cb42-0dd9-4b83-a096-30cf8a9c7cfb"
+
+[[outputs]]
+id = "7lshgsugq5idCoyfLis12"
+uri = "file://generated-artifacts/promo/SPEKTRUM_Tanitim_Videosu.mp4"
+type = "video"
+title = "SPEKTRUM Tanıtım Videosu (Sesli & Müzikli, 1080×1920)"
+description = "Story, Mesajlaşma, Konuşarak Yazma, Anonim Soru, Satır Arası Yorum, Haftalık Yazar Etkinliği, Sesli Kitap ve ilk gelen yazarlara telif ayrıcalığını anlatan genç kadın seslendirmeli ve heyecanlı müzikli 9:16 tanıtım videosu."
+logical_id = "8e1b3330-d720-498d-8f6e-8100d4bf6b42"
+content_hash = "sha256:4d04d78a542550b10f8b046f9fbbe5cb4281011a4b71f9c0c259894ef9778b5d"
+size = 27176009
+mtime_ms = 1797539832764
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:b4daaf7c-898e-4f14-b630-1fba06ded765/8e1b3330-d720-498d-8f6e-8100d4bf6b42/db43bf5c-d239-444c-bb3b-86ed5367c875"
+storage_version_token = "1797539847271108"
+content_type = "video/mp4"
