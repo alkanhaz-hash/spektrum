@@ -314,3 +314,157 @@ mtime_ms = 1797539832764
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:b4daaf7c-898e-4f14-b630-1fba06ded765/8e1b3330-d720-498d-8f6e-8100d4bf6b42/db43bf5c-d239-444c-bb3b-86ed5367c875"
 storage_version_token = "1797539847271108"
 content_type = "video/mp4"
+
+[[outputs]]
+id = "HccE53TWM7e75gxauiEB7"
+uri = "file://generated-artifacts/promo/SPEKTRUM_Tanitim_Paketi.zip"
+type = "unspecified"
+title = "SPEKTRUM Tanıtım Paketi (Video + 10 Foto + Metin)"
+description = "MP4 tanıtım videosu, 10 sahnenin tamamı ve zamanlı konuşma metnini içeren toplu ZIP arşivi."
+logical_id = "a4bc6a26-543f-4cde-8876-470840a6fb9d"
+content_hash = "sha256:d819b103817ea267162ebbb98fd1a762129fcd19bc1d6d3f0e69f911409af308"
+size = 39748873
+mtime_ms = 1797565971191
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:b4daaf7c-898e-4f14-b630-1fba06ded765/a4bc6a26-543f-4cde-8876-470840a6fb9d/d52099f3-2f45-41c1-9238-8a5fa3228f1b"
+storage_version_token = "1797565987450871"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "RjZnZ4lzUeYHV8c3vvTDC"
+uri = "file://generated-artifacts/promo/paket/01_Acilis_SPEKTRUM.png"
+type = "image"
+title = "Sahne 1 — Açılış (SPEKTRUM)"
+description = "Açılış sahnesi görseli (00:00 – 00:14)"
+logical_id = "52de534f-345d-4581-92fe-964fb2e77ad0"
+content_hash = "sha256:794c925228e2d864e65d5c2edef3be1d164cf218c1de2d08703c6ea936b1e2f8"
+size = 1354239
+mtime_ms = 1797565967987
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:b4daaf7c-898e-4f14-b630-1fba06ded765/52de534f-345d-4581-92fe-964fb2e77ad0/902cb870-e033-46e4-b223-f97bd43e15a0"
+storage_version_token = "1797565988967326"
+content_type = "image/png"
+
+[[outputs]]
+id = "jImbotDbHQTr3_vEtNq9R"
+uri = "file://generated-artifacts/promo/paket/02_Story.png"
+type = "image"
+title = "Sahne 2 — Story"
+description = "Story özelliği sahnesi (00:14 – 00:24)"
+logical_id = "f094208a-694e-4bb5-80f6-9894bd7d0128"
+content_hash = "sha256:19ed8e1ee55b3100e3cf937ae223256f3d36071ace19c90a764f37558b4c8725"
+size = 1311855
+mtime_ms = 1797565967999
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:b4daaf7c-898e-4f14-b630-1fba06ded765/f094208a-694e-4bb5-80f6-9894bd7d0128/38262345-cd80-4203-9d29-407663a6f8ea"
+storage_version_token = "1797565990470923"
+content_type = "image/png"
+
+[[outputs]]
+id = "-_gXo9O2DVCJ42TxMlfGT"
+uri = "file://generated-artifacts/promo/paket/03_Mesajlasma.png"
+type = "image"
+title = "Sahne 3 — Mesajlaşma"
+description = "Mesajlaşma özelliği sahnesi (00:24 – 00:34)"
+logical_id = "38a362e8-2f75-441f-a57b-bb2678d891f0"
+content_hash = "sha256:9f320a45ea8229ab8d0279a696376ac30c3239a19795e49154912c7b3dd55e62"
+size = 1159583
+mtime_ms = 1797565968015
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:b4daaf7c-898e-4f14-b630-1fba06ded765/38a362e8-2f75-441f-a57b-bb2678d891f0/431413a1-75e7-41c9-bc02-46d8e38f4533"
+storage_version_token = "1797565991852907"
+content_type = "image/png"
+
+[[outputs]]
+id = "DMvvq7r2eCrb8fK-TKn73"
+uri = "file://generated-artifacts/promo/paket/04_Konusarak_Yazma.png"
+type = "image"
+title = "Sahne 4 — Konuşarak Yazma"
+description = "Konuşarak yazma (dikte) sahnesi (00:34 – 00:43)"
+logical_id = "7114c81f-4013-4550-b74d-10a52c2c91ba"
+content_hash = "sha256:3b9545354505757e439987752eba832a948b4b284cdc7a8b58a8f5364d303898"
+size = 1138292
+mtime_ms = 1797565968031
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:b4daaf7c-898e-4f14-b630-1fba06ded765/7114c81f-4013-4550-b74d-10a52c2c91ba/3a6ad0c0-741b-4dc8-860c-26e892959b41"
+storage_version_token = "1797565993260928"
+content_type = "image/png"
+
+[[outputs]]
+id = "Zsz_R41v3I0LzCEpIGH67"
+uri = "file://generated-artifacts/promo/paket/05_Anonim_Soru.png"
+type = "image"
+title = "Sahne 5 — Anonim Soru"
+description = "Anonim soru-cevap kartı sahnesi (00:43 – 00:51)"
+logical_id = "83e7f697-0b1b-4b22-92df-2ad3bbeceb65"
+content_hash = "sha256:9116711d50cead43559cd589858ba807f0cab3f479398bc50ddec4d55f51735f"
+size = 1192576
+mtime_ms = 1797565968043
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:b4daaf7c-898e-4f14-b630-1fba06ded765/83e7f697-0b1b-4b22-92df-2ad3bbeceb65/568fdd4b-addf-42d7-b3a8-58eb56ea44f5"
+storage_version_token = "1797565994678906"
+content_type = "image/png"
+
+[[outputs]]
+id = "llJ2hbgmilVvKyt18T8qA"
+uri = "file://generated-artifacts/promo/paket/06_Satir_Arasi_Yorum.png"
+type = "image"
+title = "Sahne 6 — Satır Arası Yorum"
+description = "Satır arası yorum sahnesi (00:51 – 01:00)"
+logical_id = "367de14e-189d-4712-bb10-422df7be6099"
+content_hash = "sha256:3f26e62a21435a8a9c1dfb26d1245cd730262a2d4770a1b699ff5d54d354de3a"
+size = 1123635
+mtime_ms = 1797565968055
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:b4daaf7c-898e-4f14-b630-1fba06ded765/367de14e-189d-4712-bb10-422df7be6099/2474fad4-6251-46d6-ae9c-f0dcdff84524"
+storage_version_token = "1797565996359898"
+content_type = "image/png"
+
+[[outputs]]
+id = "z266nkjwnkJUq9wR1JoBj"
+uri = "file://generated-artifacts/promo/paket/07_Haftalik_Yazar_Etkinligi.png"
+type = "image"
+title = "Sahne 7 — Haftalık Yazar Etkinliği"
+description = "Haftalık yazar seçme etkinliği sahnesi (01:00 – 01:08)"
+logical_id = "f7727d73-79ef-47e9-89e0-7481185b0daf"
+content_hash = "sha256:aeba7dd0f93d1af9dc2528cc67384b16920571a5f1c9a7e0e8d17d56c4842b69"
+size = 1162706
+mtime_ms = 1797565968067
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:b4daaf7c-898e-4f14-b630-1fba06ded765/f7727d73-79ef-47e9-89e0-7481185b0daf/70bf937a-e1f7-42b2-9464-1db008532223"
+storage_version_token = "1797565997942435"
+content_type = "image/png"
+
+[[outputs]]
+id = "f53pEd2gaflQDmxLDTFAI"
+uri = "file://generated-artifacts/promo/paket/08_Sesli_Kitap.png"
+type = "image"
+title = "Sahne 8 — Sesli Kitap"
+description = "Sesli kitap oynatıcı sahnesi (01:08 – 01:18)"
+logical_id = "c24ec449-e042-4c5b-8ca8-fedd4aac0f82"
+content_hash = "sha256:13b7f1aa4f18f1ea7852efbffd75430cb9c84d802e5520494b667def9ee7f259"
+size = 1105522
+mtime_ms = 1797565968083
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:b4daaf7c-898e-4f14-b630-1fba06ded765/c24ec449-e042-4c5b-8ca8-fedd4aac0f82/5445662d-6d8f-44b7-9aa4-9c9cdd549ec8"
+storage_version_token = "1797565999967941"
+content_type = "image/png"
+
+[[outputs]]
+id = "fgwKW4lFZpqsW93gp_o3a"
+uri = "file://generated-artifacts/promo/paket/09_Telif_Ayricaligi_ve_Vizyon.png"
+type = "image"
+title = "Sahne 9 — Telif Ayrıcalığı & Vizyon"
+description = "İlk gelen yazarlara telif ayrıcalığı ve hızlı büyüme sahnesi (01:18 – 01:33)"
+logical_id = "1bba5754-a66b-4c55-a11f-d83e5279e634"
+content_hash = "sha256:0b8fbfb04bf23b83ee81894729f601f5509a4861d6ccd9e6c0fd0d9ea9502aa3"
+size = 1606491
+mtime_ms = 1797565968103
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:b4daaf7c-898e-4f14-b630-1fba06ded765/1bba5754-a66b-4c55-a11f-d83e5279e634/eb2840dc-81d8-432d-8d91-5f55315558c5"
+storage_version_token = "1797566001415554"
+content_type = "image/png"
+
+[[outputs]]
+id = "9OzZhWuWsBa52d1_AfIi6"
+uri = "file://generated-artifacts/promo/paket/10_Kapanis.png"
+type = "image"
+title = "Sahne 10 — Kapanış (CTA)"
+description = "Kapanış ve indirme çağrısı sahnesi (01:33 – 01:40)"
+logical_id = "c4a93220-7e3f-436a-adb2-fe0932388346"
+content_hash = "sha256:b951c97abf3802afe3ec364770d0b270aa4076e207c096b1cee8814c165b0bf7"
+size = 1513598
+mtime_ms = 1797565968119
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:b4daaf7c-898e-4f14-b630-1fba06ded765/c4a93220-7e3f-436a-adb2-fe0932388346/ab8f424e-8c97-4731-ab55-27e46a97dc25"
+storage_version_token = "1797566002801434"
+content_type = "image/png"
