@@ -7,6 +7,8 @@ import router from "./routes";
 import { logger } from "./lib/logger";
 
 const app: Express = express();
+const PLAY_STORE_URL =
+  "https://play.google.com/store/apps/details?id=com.alkanhaz.spektrum";
 
 app.use(
   pinoHttp({
@@ -30,6 +32,10 @@ app.use(
 app.use(cors());
 app.use(express.json({ limit: "12mb" }));
 app.use(express.urlencoded({ extended: true, limit: "12mb" }));
+
+app.get("/indir", (_req, res) => {
+  res.redirect(302, PLAY_STORE_URL);
+});
 
 app.use("/api", router);
 
