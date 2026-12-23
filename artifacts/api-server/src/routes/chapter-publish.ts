@@ -50,7 +50,8 @@ export function createChapterPublishRouter(services = { auth: adminAuth, db: adm
           } : {}),
         }, { merge: true });
         tx.update(storyRef, {
-          status: "published", updatedAt: FieldValue.serverTimestamp(),
+          ...(status === "published" ? { status: "published" } : {}),
+          updatedAt: FieldValue.serverTimestamp(),
           ...(!chapterSnap.exists ? { chapterCount: FieldValue.increment(1) } : {}),
         });
         return { denied: false as const, ...moderation };

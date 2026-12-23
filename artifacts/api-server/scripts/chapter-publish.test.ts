@@ -6,7 +6,8 @@ import { createChapterPublishRouter } from "../src/routes/chapter-publish";
 test("publication checks ownership and moderation on the server and commits free chapters atomically", async () => {
   const documents = new Map<string, any>([
     ["users/author", { role: "user" }],
-    ["stories/book", { authorId: "author", contentLanguage: "tr", chapterCount: 0 }],
+    ["stories/book", { authorId: "author", contentLanguage: "tr", chapterCount: 0, status: "draft" }],
+    ["stories/pending-book", { authorId: "author", contentLanguage: "tr", chapterCount: 0, status: "draft" }],
   ]);
   let serial = 0;
   const ref = (name: string, id = `new-${++serial}`) => ({ path: `${name}/${id}`, id });
@@ -64,6 +65,14 @@ test("publication checks ownership and moderation on the server and commits free
     const pending = await (await publish({ content: text + " Hikayede bir cinayet var." })).json() as any;
     assert.equal(pending.action, "pending_review");
     assert.equal(documents.get(`chapters/${pending.chapterId}`).status, "pending_review");
+    const pendingBook = await (await publish({
+      storyId: "pending-book",
+      content: text + " Hikayede bir cinayet var.",
+    })).json() as any;
+    assert.equal(pendingBook.action, "pending_review");
+    assert.equal(documents.get(`chapters/${pendingBook.chapterId}`).status, "pending_review");
+    assert.equal(documents.get("stories/pending-book").status, "draft",
+      "a new story stays unpublished while its first chapter awaits moderation");
     const sizeBefore = documents.size;
     const rejected = await (await publish({ content: text + " intihar et", status: "published" })).json() as any;
     assert.equal(rejected.action, "rejected");

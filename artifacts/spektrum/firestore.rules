@@ -101,10 +101,14 @@ service cloud.firestore {
     // readCount: anonim kullanıcılar da sayfa ziyaretinde artırabilir.
     match /stories/{storyId} {
       allow read: if true;
-      allow create: if accountIsActive() && !isBanned() && request.resource.data.authorId == request.auth.uid;
+      allow create: if accountIsActive()
+                    && !isBanned()
+                    && request.resource.data.authorId == request.auth.uid
+                    && request.resource.data.get('status', 'draft') == 'draft';
       allow update: if (accountIsActive() && ((isSignedIn()
                         && resource.data.authorId == request.auth.uid
-                        && request.resource.data.authorId == resource.data.authorId)
+                        && request.resource.data.authorId == resource.data.authorId
+                        && request.resource.data.get('status', 'draft') == resource.data.get('status', 'draft'))
                     || isModerator()
                     || (isSignedIn()
                         && changedKeys().hasOnly(['likeCount', 'commentCount', 'readCount'])
