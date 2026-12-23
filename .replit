@@ -103,4 +103,4 @@ SPEKTRUM_PUSH_DELIVERY_ENABLED = "true"
 
 [nix]
 channel = "stable-25_05"
-packages = ["ffmpeg", "jdk21"]
+packages = ["ffmpeg", "jdk21", "firebase-tools"]
