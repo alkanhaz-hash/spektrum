@@ -468,3 +468,17 @@ mtime_ms = 1797565968119
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:b4daaf7c-898e-4f14-b630-1fba06ded765/c4a93220-7e3f-436a-adb2-fe0932388346/ab8f424e-8c97-4731-ab55-27e46a97dc25"
 storage_version_token = "1797566002801434"
 content_type = "image/png"
+
+[[outputs]]
+id = "S-qwEezlaT6wTnBTH_7Ww"
+uri = "file://generated-artifacts/spektrum-2.0.9-35.aab"
+type = "unspecified"
+title = "SPEKTRUM 2.0.9 — Android AAB"
+description = "Google Play için AAB dosyası. Paket: com.alkanhaz.spektrum; versionCode: 35. Dosya doğrulandı; mağazaya gönderilmedi."
+logical_id = "0ee8dd68-5120-45c9-9218-074ab5e231fe"
+content_hash = "sha256:6fa318b74d501633e2d26f28fce5c87ec0ae08e37b4b288c993d29d1537697dd"
+size = 46452662
+mtime_ms = 1798105526184
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:b4daaf7c-898e-4f14-b630-1fba06ded765/0ee8dd68-5120-45c9-9218-074ab5e231fe/e19b7daf-8c70-408a-b417-35fc305f2443"
+storage_version_token = "1798105627477804"
+content_type = "application/octet-stream"
