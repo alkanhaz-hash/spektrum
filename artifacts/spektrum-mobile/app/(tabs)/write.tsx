@@ -324,8 +324,16 @@ export default function WriteScreen() {
               onChangeText={setSummary}
               multiline
               numberOfLines={4}
-              maxLength={300}
+              maxLength={500}
             />
+            <Text
+              style={[styles.characterCounter, { color: colors.mutedForeground }]}
+              accessibilityLiveRegion="polite"
+            >
+              {locale === "tr"
+                ? `${summary.length}/500 karakter · ${500 - summary.length} karakter kaldı`
+                : `${summary.length}/500 characters · ${500 - summary.length} remaining`}
+            </Text>
 
             <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>{t("Tür")}</Text>
             <View style={styles.genreGrid}>
@@ -452,6 +460,7 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_400Regular",
   },
   textArea: { height: 100, textAlignVertical: "top" },
+  characterCounter: { fontSize: 12, textAlign: "right", marginTop: -4 },
   genreGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 4 },
   genreChip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, borderWidth: 1 },
   genreChipText: { fontSize: 13, fontFamily: "Inter_500Medium" },

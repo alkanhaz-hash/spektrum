@@ -272,11 +272,17 @@ export default function WritePage() {
                     <textarea
                       {...field}
                       rows={4}
+                      maxLength={500}
                       placeholder={t("Hikayenden kısa bir özet...")}
                       className="w-full bg-background border border-border rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-1 focus:ring-primary resize-none"
                       data-testid="input-summary"
                     />
                   </FormControl>
+                  <p className="text-xs text-muted-foreground text-right" aria-live="polite">
+                    {locale === "tr"
+                      ? `${field.value.length}/500 karakter · ${500 - field.value.length} karakter kaldı`
+                      : `${field.value.length}/500 characters · ${500 - field.value.length} remaining`}
+                  </p>
                   <FormMessage />
                 </FormItem>
               )} />
