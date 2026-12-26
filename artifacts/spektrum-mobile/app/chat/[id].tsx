@@ -8,6 +8,7 @@ import {
   TextInput,
   ActivityIndicator,
   KeyboardAvoidingView,
+  Keyboard,
   Platform,
   Image,
   Alert,
@@ -54,7 +55,23 @@ export default function ChatScreen() {
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [showEmoji, setShowEmoji] = useState(false);
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
   const flatListRef = useRef<FlatList<Message>>(null);
+
+  useEffect(() => {
+    if (Platform.OS === "web") return;
+    const showEvent = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
+    const hideEvent = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
+    const show = Keyboard.addListener(showEvent, () => {
+      setKeyboardVisible(true);
+      setTimeout(() => flatListRef.current?.scrollToEnd({ animated: true }), 80);
+    });
+    const hide = Keyboard.addListener(hideEvent, () => setKeyboardVisible(false));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
 
   useEffect(() => {
     if (!convId) return;
@@ -166,7 +183,11 @@ export default function ChatScreen() {
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
+    <KeyboardAvoidingView
+      style={[styles.container, { backgroundColor: colors.background }]}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      keyboardVerticalOffset={0}
+    >
       {/* Header */}
       <View style={[styles.header, { paddingTop: insets.top + 4, borderBottomColor: colors.border }]}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
@@ -197,10 +218,12 @@ export default function ChatScreen() {
       ) : (
         <FlatList
           ref={flatListRef}
+          style={styles.messageList}
           data={messages}
           keyExtractor={(m) => m.id}
           renderItem={renderMessage}
           contentContainerStyle={[styles.list, { paddingBottom: 16 }]}
+          keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
           onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: false })}
           ListEmptyComponent={
@@ -233,53 +256,53 @@ export default function ChatScreen() {
       )}
 
       {/* Input */}
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-        keyboardVerticalOffset={0}
+      <View
+        style={[
+          styles.inputBar,
+          {
+            paddingBottom: (keyboardVisible ? 0 : insets.bottom) + 8,
+            backgroundColor: colors.background,
+            borderTopColor: colors.border,
+          },
+        ]}
       >
-        <View
-          style={[
-            styles.inputBar,
-            { paddingBottom: insets.bottom + 8, backgroundColor: colors.background, borderTopColor: colors.border },
-          ]}
+        <TouchableOpacity
+          onPress={() => setShowEmoji((v) => !v)}
+          style={styles.iconBtn}
+          activeOpacity={0.7}
         >
-          <TouchableOpacity
-            onPress={() => setShowEmoji((v) => !v)}
-            style={styles.iconBtn}
-            activeOpacity={0.7}
-          >
-            <Feather name="smile" size={22} color={showEmoji ? colors.primary : colors.mutedForeground} />
-          </TouchableOpacity>
-          <TextInput
-            style={[styles.input, { backgroundColor: colors.card, borderColor: colors.border, color: colors.foreground }]}
-            placeholder="Mesajını yaz..."
-            placeholderTextColor={colors.mutedForeground}
-            value={text}
-            onChangeText={setText}
-            multiline
-            maxLength={1000}
-            returnKeyType="send"
-            onSubmitEditing={handleSend}
-          />
-          <TouchableOpacity
-            style={[styles.sendBtn, { backgroundColor: (text.trim() && !sending) ? colors.primary : colors.muted }]}
-            onPress={handleSend}
-            disabled={!text.trim() || sending}
-          >
-            {sending ? (
-              <ActivityIndicator size="small" color={colors.mutedForeground} />
-            ) : (
-              <Feather name="send" size={18} color={text.trim() ? "#fff" : colors.mutedForeground} />
-            )}
-          </TouchableOpacity>
-        </View>
-      </KeyboardAvoidingView>
-    </View>
+          <Feather name="smile" size={22} color={showEmoji ? colors.primary : colors.mutedForeground} />
+        </TouchableOpacity>
+        <TextInput
+          style={[styles.input, { backgroundColor: colors.card, borderColor: colors.border, color: colors.foreground }]}
+          placeholder="Mesajını yaz..."
+          placeholderTextColor={colors.mutedForeground}
+          value={text}
+          onChangeText={setText}
+          multiline
+          maxLength={1000}
+          returnKeyType="send"
+          onSubmitEditing={handleSend}
+        />
+        <TouchableOpacity
+          style={[styles.sendBtn, { backgroundColor: (text.trim() && !sending) ? colors.primary : colors.muted }]}
+          onPress={handleSend}
+          disabled={!text.trim() || sending}
+        >
+          {sending ? (
+            <ActivityIndicator size="small" color={colors.mutedForeground} />
+          ) : (
+            <Feather name="send" size={18} color={text.trim() ? "#fff" : colors.mutedForeground} />
+          )}
+        </TouchableOpacity>
+      </View>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
+  messageList: { flex: 1 },
   header: {
     flexDirection: "row",
     alignItems: "center",

@@ -27,6 +27,7 @@
     "android": {
       "package": "com.alkanhaz.spektrum2",
       "versionCode": 1,
+      "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/icon.png",
         "backgroundColor": "#100E19"
