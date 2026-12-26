@@ -67,7 +67,9 @@ const emp = StyleSheet.create({
 
 function ReviewTab() {
   const colors = useColors();
+  const insets = useSafeAreaInsets();
   const [chapters, setChapters] = useState<(Chapter & { storyTitle?: string })[]>([]);
+  const [selectedChapter, setSelectedChapter] = useState<(Chapter & { storyTitle?: string }) | null>(null);
   const [loading, setLoading] = useState(true);
   const [processing, setProcessing] = useState<string | null>(null);
 
@@ -109,6 +111,22 @@ function ReviewTab() {
           )}
           <View style={rv.btns}>
             <TouchableOpacity
+              style={[rv.btn, { borderColor: colors.primary + "66", backgroundColor: colors.primary + "11" }]}
+              onPress={() => setSelectedChapter(ch)}
+            >
+              <Feather name="book-open" size={15} color={colors.primary} />
+              <Text style={[rv.btnText, { color: colors.primary }]}>Tam metni incele</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[rv.btn, { borderColor: colors.border }]}
+              onPress={() => router.push({ pathname: "/story/[id]", params: { id: ch.storyId } })}
+            >
+              <Feather name="external-link" size={15} color={colors.mutedForeground} />
+              <Text style={[rv.btnText, { color: colors.mutedForeground }]}>Hikâyeyi aç</Text>
+            </TouchableOpacity>
+          </View>
+          <View style={rv.btns}>
+            <TouchableOpacity
               style={[rv.btn, { borderColor: "#ef444466", backgroundColor: "#ef444411" }]}
               onPress={() => handleDecision(ch, false)}
               disabled={processing === ch.id}
@@ -131,6 +149,42 @@ function ReviewTab() {
           </View>
         </View>
       ))}
+      <Modal
+        visible={selectedChapter !== null}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setSelectedChapter(null)}
+        statusBarTranslucent
+      >
+        <View style={reviewModal.backdrop}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setSelectedChapter(null)} />
+          <View style={[reviewModal.sheet, { backgroundColor: colors.card, borderColor: colors.border, paddingBottom: insets.bottom + 18 }]}>
+            <View style={reviewModal.header}>
+              <View style={{ flex: 1 }}>
+                <Text style={[reviewModal.storyTitle, { color: colors.primary }]} numberOfLines={1}>
+                  {selectedChapter?.storyTitle ?? "Hikâye"}
+                </Text>
+                <Text style={[reviewModal.title, { color: colors.foreground }]}>
+                  {selectedChapter?.title ?? ""}
+                </Text>
+                {selectedChapter?.wordCount != null && (
+                  <Text style={[reviewModal.meta, { color: colors.mutedForeground }]}>
+                    Bölüm {selectedChapter.order} · {selectedChapter.wordCount.toLocaleString("tr")} kelime
+                  </Text>
+                )}
+              </View>
+              <TouchableOpacity onPress={() => setSelectedChapter(null)} accessibilityLabel="Kapat">
+                <Feather name="x" size={22} color={colors.mutedForeground} />
+              </TouchableOpacity>
+            </View>
+            <ScrollView style={reviewModal.contentScroll} contentContainerStyle={reviewModal.content}>
+              <Text selectable style={[reviewModal.body, { color: colors.foreground }]}>
+                {selectedChapter?.content || "Bölüm metni bulunamadı."}
+              </Text>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -143,6 +197,17 @@ const rv = StyleSheet.create({
   btns: { flexDirection: "row", gap: 8, marginTop: 4 },
   btn: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: 9, borderRadius: 10, borderWidth: 1 },
   btnText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
+});
+const reviewModal = StyleSheet.create({
+  backdrop: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.6)" },
+  sheet: { height: "85%", maxHeight: "92%", borderTopLeftRadius: 22, borderTopRightRadius: 22, borderWidth: 1, padding: 18 },
+  header: { flexDirection: "row", alignItems: "flex-start", gap: 12, borderBottomWidth: 1, borderBottomColor: "rgba(140,140,160,0.2)", paddingBottom: 12, marginBottom: 8 },
+  storyTitle: { fontSize: 12, fontFamily: "Inter_600SemiBold", marginBottom: 4 },
+  title: { fontSize: 18, fontFamily: "Inter_700Bold", lineHeight: 24 },
+  meta: { fontSize: 11, fontFamily: "Inter_400Regular", marginTop: 4 },
+  contentScroll: { flex: 1 },
+  content: { paddingTop: 8, paddingBottom: 20 },
+  body: { fontSize: 15, fontFamily: "Inter_400Regular", lineHeight: 24 },
 });
 
 // ─── Şikayetler Sekmesi ───────────────────────────────────────────────────────

@@ -25,8 +25,10 @@ import ChapterAudioSection from "@/components/ChapterAudioSection";
 import { Button, Card } from "@/components/MoneyUi";
 import { getChapterContent, getMe, unlockChapter } from "@/lib/monetization";
 import {
+  getStory,
   getChapter,
   getChapters,
+  getAllChapters,
   getInlineComments,
   addInlineComment,
   likeInlineComment,
@@ -34,6 +36,7 @@ import {
   Chapter,
   InlineComment,
 } from "@/lib/firestore-service";
+import { withFullContent } from "@/lib/monetization";
 
 const { width: SCREEN_W } = Dimensions.get("window");
 const FONT_SIZES = [15, 17, 19] as const;
@@ -250,10 +253,11 @@ export default function ReaderScreen() {
   const colors = useColors();
   const { t } = useLocale();
   const insets = useSafeAreaInsets();
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const { storyId, chapterId } = useLocalSearchParams<{ storyId: string; chapterId: string }>();
 
   const [chapter, setChapter] = useState<Chapter | null>(null);
+  const [story, setStory] = useState<Awaited<ReturnType<typeof getStory>>>(null);
   const [allChapters, setAllChapters] = useState<Chapter[]>([]);
   const [lock, setLock] = useState<{ price: number | null; balance: number | null } | null>(null);
   const [unlocking, setUnlocking] = useState(false);
@@ -271,39 +275,71 @@ export default function ReaderScreen() {
   const sid = Array.isArray(storyId) ? storyId[0] : storyId;
   const cid = Array.isArray(chapterId) ? chapterId[0] : chapterId;
   const paragraphs = (chapter?.content ?? "").split(/\n\n+/).map(p => p.trim()).filter(p => p.length > 0);
+  const isReviewPreview = !!chapter && (
+    chapter.status !== "published" || !["published", "completed"].includes(story?.status ?? "")
+  );
   const readingAnalytics = useReadingAnalytics(
-    sid, cid, !!chapter && chapter.id === cid && chapter.status === "published" && !loading,
+    sid, cid, !!chapter && chapter.id === cid && chapter.status === "published"
+      && (story?.status === "published" || story?.status === "completed") && !loading,
     selectedPara !== null,
   );
 
   useEffect(() => {
     if (!sid || !cid) return;
     setLoading(true);
-    Promise.all([getChapter(cid), getChapters(sid), getInlineComments(cid)])
-      .then(async ([ch, all, cms]) => {
+    Promise.all([getChapter(cid), getStory(sid)])
+      .then(async ([ch, currentStory]) => {
+        const canReviewUnpublished = !!currentStory && !!user && (
+          user.uid === currentStory.authorId || profile?.role === "moderator" || profile?.role === "admin"
+        );
+        if (!ch || !currentStory || ch.storyId !== sid
+            || (ch.status !== "published" && !canReviewUnpublished)) {
+          setChapter(null);
+          setStory(currentStory);
+          setAllChapters([]);
+          setComments([]);
+          return;
+        }
+
+        const all = canReviewUnpublished ? await getAllChapters(sid) : await getChapters(sid);
         let visible = ch;
         let nextLock: { price: number | null; balance: number | null } | null = null;
-        if (ch?.isPaid) {
-          try {
-            const access = await getChapterContent(cid);
-            if (access.content) visible = { ...ch, content: access.content };
-            else if (access.locked) {
-              const balance = user ? await getMe().then(me => me.wallet.purchased + me.wallet.earned).catch(() => null) : null;
-              nextLock = { price: access.price ?? null, balance };
+        if (ch.isPaid) {
+          if (ch.status !== "published") {
+            visible = await withFullContent(ch);
+          } else {
+            try {
+              const access = await getChapterContent(cid);
+              if (access.content) visible = { ...ch, content: access.content };
+              else if (access.locked) {
+                const balance = user ? await getMe().then(me => me.wallet.purchased + me.wallet.earned).catch(() => null) : null;
+                nextLock = { price: access.price ?? null, balance };
+              }
+            } catch {
+              nextLock = { price: null, balance: null };
             }
-          } catch {
-            nextLock = { price: null, balance: null };
           }
         }
+        const visibleChapters = canReviewUnpublished
+          ? await Promise.all(all.map(item => withFullContent(item)))
+          : all;
+        const cms = ch.status === "published"
+          && (currentStory.status === "published" || currentStory.status === "completed")
+          ? await getInlineComments(cid)
+          : [];
         setLock(nextLock);
         setChapter(visible);
-        setAllChapters(all);
+        setStory(currentStory);
+        setAllChapters(visibleChapters);
         setComments(cms);
-        if (sid) incrementStoryRead(sid).catch(() => {});
+        if (ch.status === "published"
+            && (currentStory.status === "published" || currentStory.status === "completed")) {
+          incrementStoryRead(sid).catch(() => {});
+        }
       })
       .catch(() => {})
       .finally(() => setLoading(false));
-  }, [sid, cid, user?.uid, reload]);
+  }, [sid, cid, user?.uid, profile?.role, reload]);
 
   const unlock = async () => {
     if (!user) { router.push("/auth"); return; }
@@ -451,7 +487,9 @@ export default function ReaderScreen() {
             <View style={[styles.tipRow, { backgroundColor: colors.primary + "12", borderColor: colors.primary + "25" }]}>
               <Feather name="message-circle" size={13} color={colors.primary} />
               <Text style={[styles.tipText, { color: colors.primary }]}>
-                {t("Bir paragrafa dokun → satır arası yorum bırak")}
+                {isReviewPreview
+                  ? "Bu bölüm inceleme önizlemesidir; okuma ve yorum sayımına dahil edilmez."
+                  : t("Bir paragrafa dokun → satır arası yorum bırak")}
               </Text>
             </View>
             {paragraphs.length === 0 && (
@@ -459,7 +497,7 @@ export default function ReaderScreen() {
                 {t("Bölümde içerik bulunmuyor.")}
               </Text>
             )}
-            {!lock && <ChapterAudioSection chapterId={cid} />}
+            {!lock && !isReviewPreview && <ChapterAudioSection chapterId={cid} />}
           </>
         }
         renderItem={({ item: p, index: i }) => {
@@ -467,7 +505,8 @@ export default function ReaderScreen() {
           const count = commentCountForParagraph(i, anchor);
           return (
             <TouchableOpacity
-              onPress={() => setSelectedPara({ index: i, anchor, preview: p.slice(0, 60) })}
+              onPress={() => !isReviewPreview && setSelectedPara({ index: i, anchor, preview: p.slice(0, 60) })}
+              disabled={isReviewPreview}
               activeOpacity={0.75}
               style={styles.paraWrap}
             >
@@ -541,7 +580,7 @@ export default function ReaderScreen() {
       />
 
       {/* Yorum modal */}
-      {selectedPara && chapter && (
+      {selectedPara && chapter && !isReviewPreview && (
         <CommentSheet
           storyId={sid}
           chapterId={cid}

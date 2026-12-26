@@ -140,7 +140,8 @@ export default function ReadPage() {
   const [showToc, setShowToc] = useState(false);
   const readingContentRef = useReadingAnalytics(
     storyId, chapterId,
-    !loading && !!chapter && chapter.id === chapterId && chapter.status === "published" && !!story && story.authorId !== user?.uid,
+    !loading && !!chapter && chapter.id === chapterId && chapter.status === "published"
+      && !!story && ["published", "completed"].includes(story.status) && story.authorId !== user?.uid,
     openThread !== null || showToc,
   );
   const [isFollowing, setIsFollowing] = useState(false);
@@ -150,6 +151,9 @@ export default function ReadPage() {
     const saved = localStorage.getItem("spektrum_font_size");
     return saved ? Number(saved) : 18;
   });
+  const isReviewPreview = !!chapter && (
+    chapter.status !== "published" || !["published", "completed"].includes(story?.status ?? "")
+  );
 
   // Font boyutu değişince localStorage'e kaydet
   useEffect(() => {
@@ -199,7 +203,7 @@ export default function ReadPage() {
       setLoading(false);
       // Firestore kuralı isSignedIn() gerektiriyor; kullanıcı yokken
       // sessionStorage anahtarını YAZMA — auth yüklenince tekrar dener.
-      if (user) {
+      if (user && ch?.status === "published" && (s?.status === "published" || s?.status === "completed")) {
         const sessionKey = `spektrum_read_${chapterId}`;
         if (!sessionStorage.getItem(sessionKey)) {
           sessionStorage.setItem(sessionKey, "1");
@@ -209,12 +213,21 @@ export default function ReadPage() {
         }
       }
       // İkincil veriler — hata olsa sayfa çökmez
-      getChaptersByStory(storyId, true)
-        .then(allCh => setAllChapters(allCh.filter(c => c.status === "published" || c.id === chapterId)))
+      const canReviewUnpublished = !!s && !!user && (
+        user.uid === s.authorId || profile?.role === "moderator" || profile?.role === "admin"
+      );
+      getChaptersByStory(storyId, !canReviewUnpublished)
+        .then(allCh => setAllChapters(allCh.filter(c =>
+          canReviewUnpublished || c.status === "published" || c.id === chapterId
+        )))
         .catch(() => {});
-      getInlineComments(chapterId)
-        .then(cmts => setComments(cmts))
-        .catch(() => {});
+      if (ch?.status === "published" && (s?.status === "published" || s?.status === "completed")) {
+        getInlineComments(chapterId)
+          .then(cmts => setComments(cmts))
+          .catch(() => {});
+      } else {
+        setComments([]);
+      }
     }).catch(() => setLoading(false));
   }, [storyId, chapterId, user?.uid, profile?.role, reload]);
 
@@ -416,7 +429,7 @@ export default function ReadPage() {
               </div>
               <button onClick={() => setFontSize(f => Math.max(14, f - 2))} className="text-xs px-2 py-1 rounded border border-border hover:border-primary/50 transition-colors">A-</button>
               <button onClick={() => setFontSize(f => Math.min(26, f + 2))} className="text-xs px-2 py-1 rounded border border-border hover:border-primary/50 transition-colors">A+</button>
-              {user && story && user.uid !== story.authorId && (
+              {user && story && user.uid !== story.authorId && !isReviewPreview && (
                 <button
                   onClick={async () => {
                     if (!chapterId) return;
@@ -438,27 +451,33 @@ export default function ReadPage() {
         </div>
 
         <div className="mb-6">
-          {!lock && <ChapterAudioSection key={chapter.id} chapterId={chapter.id} />}
+          {!lock && !isReviewPreview && <ChapterAudioSection key={chapter.id} chapterId={chapter.id} />}
         </div>
 
         {/* Content with inline comments */}
-        <p className="text-xs text-muted-foreground mb-4">{t("Okuma ilerleyişi, hesap bilgisi olmadan yazara toplu oturum istatistiği olarak sunulur.")}</p>
+        <p className="text-xs text-muted-foreground mb-4">
+          {isReviewPreview
+            ? "Moderatör inceleme önizlemesi. Okuma ve yorum istatistiklerine dahil edilmez."
+            : t("Okuma ilerleyişi, hesap bilgisi olmadan yazara toplu oturum istatistiği olarak sunulur.")}
+        </p>
         <div ref={readingContentRef} className="space-y-1" onClick={() => setShowToc(false)}>
           {paragraphs.map((para, idx) => {
             const anchor = getParagraphAnchor(para);
             return (
               <div key={idx} className="relative group">
                 <div
-                  className="relative py-3 pr-10 leading-relaxed cursor-pointer rounded-lg hover:bg-primary/5 transition-colors group"
+                  className={`relative py-3 ${isReviewPreview ? "" : "pr-10 cursor-pointer hover:bg-primary/5"} leading-relaxed rounded-lg transition-colors group`}
                   style={{ fontSize: `${fontSize}px` }}
-                  onClick={() => setOpenThread(openThread === idx ? null : idx)}
+                  onClick={() => !isReviewPreview && setOpenThread(openThread === idx ? null : idx)}
                   data-testid={`paragraph-${idx}`}
                 >
                   {para}
-                  <button className="absolute right-2 top-1/2 -translate-y-1/2 opacity-30 group-hover:opacity-100 transition-opacity flex items-center gap-1 text-xs text-muted-foreground bg-card border border-border rounded-full px-2 py-1 hover:border-primary/50 hover:text-primary">
-                    <MessageSquare className="w-3 h-3" />
-                    {commentCountForParagraph(idx) > 0 && <span>{commentCountForParagraph(idx)}</span>}
-                  </button>
+                  {!isReviewPreview && (
+                    <button className="absolute right-2 top-1/2 -translate-y-1/2 opacity-30 group-hover:opacity-100 transition-opacity flex items-center gap-1 text-xs text-muted-foreground bg-card border border-border rounded-full px-2 py-1 hover:border-primary/50 hover:text-primary">
+                      <MessageSquare className="w-3 h-3" />
+                      {commentCountForParagraph(idx) > 0 && <span>{commentCountForParagraph(idx)}</span>}
+                    </button>
+                  )}
                 </div>
 
                 {commentCountForParagraph(idx) > 0 && openThread !== idx && (
@@ -468,7 +487,7 @@ export default function ReadPage() {
                 )}
 
                 <AnimatePresence>
-                  {openThread === idx && (
+                  {openThread === idx && !isReviewPreview && (
                     <CommentThread
                       paragraphIndex={idx}
                       paragraphAnchor={anchor}

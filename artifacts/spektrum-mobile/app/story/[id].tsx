@@ -31,16 +31,17 @@ import { getPublicStoryUrl } from "@/lib/share-links";
 import {
   getStory,
   getChapters,
+  getAllChapters,
   likeStory,
   unlikeStory,
   hasUserLikedStory,
-  incrementStoryRead,
   getTalentPortfoliosByStory,
   reportContent,
   Story,
   Chapter,
   TalentPortfolio,
 } from "@/lib/firestore-service";
+import { withFullContent } from "@/lib/monetization";
 
 const { width: SCREEN_W, height: SCREEN_H } = Dimensions.get("window");
 const COVER_H = SCREEN_H * 0.4;
@@ -107,7 +108,7 @@ export default function StoryDetailScreen() {
   const { t, locale } = useLocale();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
 
   const [story, setStory] = useState<Story | null>(null);
   const [chapters, setChapters] = useState<Chapter[]>([]);
@@ -137,13 +138,19 @@ export default function StoryDetailScreen() {
     if (!storyId) return;
     (async () => {
       try {
-        const [s, ch, pt] = await Promise.all([
-          getStory(storyId),
-          getChapters(storyId),
+        const s = await getStory(storyId);
+        const canReviewUnpublished = !!s && !!user && (
+          user.uid === s.authorId || profile?.role === "moderator" || profile?.role === "admin"
+        );
+        const [ch, pt] = await Promise.all([
+          canReviewUnpublished ? getAllChapters(storyId) : getChapters(storyId),
           getTalentPortfoliosByStory(storyId),
         ]);
+        const visibleChapters = canReviewUnpublished
+          ? await Promise.all(ch.map(chapter => withFullContent(chapter)))
+          : ch;
         setStory(s);
-        setChapters(ch);
+        setChapters(visibleChapters);
         setPortfolios(pt);
         if (s) {
           setLikeCount(s.likeCount ?? 0);
@@ -156,7 +163,7 @@ export default function StoryDetailScreen() {
       } catch { /* sessiz */ }
       finally { setLoading(false); }
     })();
-  }, [storyId, user]);
+  }, [storyId, user?.uid, profile?.role]);
 
   const handleLike = async () => {
     if (!user || !story) { router.push("/auth"); return; }
@@ -475,7 +482,11 @@ export default function StoryDetailScreen() {
                     {ch.title}
                   </Text>
                   <Text style={[styles.chapterMeta, { color: colors.mutedForeground }]}>
-                    {(ch.wordCount ?? 0).toLocaleString("tr")} kelime{ch.isPaid ? ` · 🔒 ${ch.price} jeton` : ""}
+                    {(ch.wordCount ?? 0).toLocaleString("tr")} kelime
+                    {ch.isPaid ? ` · 🔒 ${ch.price} jeton` : ""}
+                    {ch.status === "pending_review" ? " · İncelemede" : ""}
+                    {ch.status === "draft" ? " · Taslak" : ""}
+                    {ch.status === "rejected" ? " · Reddedildi" : ""}
                   </Text>
                 </View>
                 <Feather name="chevron-right" size={18} color={colors.mutedForeground} />

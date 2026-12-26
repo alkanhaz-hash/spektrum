@@ -47,10 +47,10 @@ export default function StoryPage() {
   const readIncrementedRef = useRef(false);
   const claimLikePress = useRef(createReactionPressGate());
 
-  const loadChapters = async (storyId: string) => {
+  const loadChapters = async (storyId: string, includeUnpublished = false) => {
     setChaptersLoading(true);
     setChaptersError(false);
-    try { setChapters(await getChaptersByStory(storyId, true)); }
+    try { setChapters(await getChaptersByStory(storyId, !includeUnpublished)); }
     catch { setChaptersError(true); }
     finally { setChaptersLoading(false); }
   };
@@ -59,7 +59,7 @@ export default function StoryPage() {
     if (!id) return;
     setLoadError(false);
     setChapters([]);
-    void loadChapters(id);
+    setChaptersLoading(true);
     // Önce hikayeyi yükle — hikaye yüklenemezse sayfayı tamamen hata göster.
     // Bölümler, beğeni ve yer imi ayrıca yükleniyor; bunlar başarısız olsa da
     // hikaye sayfası yine de gösterilir.
@@ -68,6 +68,10 @@ export default function StoryPage() {
         if (!s) { setLoadError(true); setLoading(false); return; }
         setStory(s);
         setLoading(false);
+        const canReviewUnpublished = !!user && (
+          user.uid === s.authorId || profile?.role === "moderator" || profile?.role === "admin"
+        );
+        void loadChapters(id, canReviewUnpublished);
         // readCount debounce:
         // sessionStorage anahtarı ziyaret başına tek artırım garantiler.
         // Auth değişimi (user?.uid) useEffect'i yeniden tetiklese de
@@ -75,7 +79,8 @@ export default function StoryPage() {
         // ref guard ise React Strict Mode çift-mount'a karşı ek güvenlik katmanı.
         const ssKey = `read_${id}`;
         const alreadyCounted = sessionStorage.getItem(ssKey) === "1";
-        if (!alreadyCounted && !readIncrementedRef.current) {
+        const isPublicStory = s.status === "published" || s.status === "completed";
+        if (isPublicStory && !canReviewUnpublished && !alreadyCounted && !readIncrementedRef.current) {
           readIncrementedRef.current = true;
           sessionStorage.setItem(ssKey, "1");
           incrementStoryReadCount(id)
@@ -98,7 +103,7 @@ export default function StoryPage() {
         setLoading(false);
         setLoadError(true);
       });
-  }, [id, user?.uid]);
+  }, [id, user?.uid, profile?.role]);
 
   const handleLike = async () => {
     // Beğeni durumu henüz yüklenmediyse veya istek devam ediyorsa işlem yapma
@@ -336,7 +341,13 @@ export default function StoryPage() {
                     <div>
                       <span className="text-xs text-muted-foreground mb-1 block">{t("Bölüm")} {ch.order}</span>
                       <h3 className="font-semibold group-hover:text-primary transition-colors">{ch.title}</h3>
-                      <span className="text-xs text-muted-foreground">{ch.wordCount.toLocaleString("tr-TR")} kelime · {ch.readCount.toLocaleString("tr-TR")} okuma{ch.isPaid ? ` · 🔒 ${ch.price} jeton` : ""}</span>
+                      <span className="text-xs text-muted-foreground">
+                        {ch.wordCount.toLocaleString("tr-TR")} kelime · {ch.readCount.toLocaleString("tr-TR")} okuma
+                        {ch.isPaid ? ` · 🔒 ${ch.price} jeton` : ""}
+                        {ch.status === "pending_review" ? " · İncelemede" : ""}
+                        {ch.status === "draft" ? " · Taslak" : ""}
+                        {ch.status === "rejected" ? " · Reddedildi" : ""}
+                      </span>
                     </div>
                     <ChevronRight className="w-5 h-5 text-muted-foreground group-hover:text-primary transition-colors" />
                   </div>
