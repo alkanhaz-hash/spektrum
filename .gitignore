@@ -32,6 +32,7 @@ node_modules
 /.sass-cache
 /connect.lock
 /coverage
+/attached_assets/
 /libpeerconnection.log
 npm-debug.log
 yarn-error.log
