@@ -475,7 +475,7 @@ export default function StoryDetailScreen() {
                     {ch.title}
                   </Text>
                   <Text style={[styles.chapterMeta, { color: colors.mutedForeground }]}>
-                    {(ch.wordCount ?? 0).toLocaleString("tr")} kelime
+                    {(ch.wordCount ?? 0).toLocaleString("tr")} kelime{ch.isPaid ? ` · 🔒 ${ch.price} jeton` : ""}
                   </Text>
                 </View>
                 <Feather name="chevron-right" size={18} color={colors.mutedForeground} />

@@ -1,3 +1,4 @@
+import AuthorPanelPage from "@/pages/author-panel";
 import React, { useEffect } from "react";
 import { Switch, Route, Router as WouterRouter, useLocation } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -97,6 +98,7 @@ function Router() {
       <Route path="/terms" component={TermsPage} />
       <Route path="/kvkk" component={KvkkPage} />
       <Route path="/jetonlar" component={JetonlarPage} />
+      <Route path="/yazar-paneli" component={AuthorPanelPage} />
       <Route path="/hakkimizda" component={HakkimizdaPage} />
       <Route path="/iletisim" component={IletisimPage} />
       <Route path="/sss" component={SSSPage} />

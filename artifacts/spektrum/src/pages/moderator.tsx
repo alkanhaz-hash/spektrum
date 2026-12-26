@@ -1,3 +1,5 @@
+import { withFullContent } from "@/lib/monetization";
+import AuthorReviewTab from "@/components/AuthorReviewTab";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
@@ -645,7 +647,7 @@ function ReportsTab({ modUid, modName, modAvatar }: { modUid: string; modName: s
         base.targetStory = await getStory(r.reportedId).catch(() => null);
 
       } else if (r.reportedType === "chapter") {
-        const ch = await getChapter(r.reportedId).catch(() => null);
+        const ch = await getChapter(r.reportedId).then(found => found && withFullContent(found)).catch(() => null);
         if (ch) {
           const story = await getStory(ch.storyId).catch(() => null);
           base.targetChapter = { ...ch, storyTitle: story?.title, authorId: story?.authorId, authorName: story?.authorName };
@@ -1073,7 +1075,7 @@ function ReportsTab({ modUid, modName, modAvatar }: { modUid: string; modName: s
 export default function ModeratorPage() {
   const [, setLocation] = useLocation();
   const { user, profile, loading: authLoading } = useAuth();
-  const [tab, setTab] = useState<"review" | "reports" | "ban">("review");
+  const [tab, setTab] = useState<"review" | "reports" | "ban" | "authors">("review");
   const [stats, setStats] = useState<PlatformStats | null>(null);
   const [usersOpen, setUsersOpen] = useState(false);
 
@@ -1174,6 +1176,14 @@ export default function ModeratorPage() {
             <Eye className="w-4 h-4" /> Bölüm İnceleme
           </button>
           <button
+            onClick={() => setTab("authors")}
+            className={`flex items-center gap-2 px-4 py-2 text-sm font-medium border-b-2 ${
+              tab === "authors" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            Yazarlar
+          </button>
+          <button
             onClick={() => setTab("reports")}
             className={`flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors whitespace-nowrap ${
               tab === "reports" ? "border-amber-400 text-amber-400" : "border-transparent text-muted-foreground hover:text-foreground"
@@ -1194,6 +1204,7 @@ export default function ModeratorPage() {
           <ReportsTab modUid={user.uid} modName={profile.displayName ?? "Moderatör"} modAvatar={profile.avatarUrl ?? ""} />
         )}
         {tab === "ban" && <BanTab />}
+        {tab === "authors" && <AuthorReviewTab />}
       </div>
       <Dialog open={usersOpen} onOpenChange={setUsersOpen}>
         <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">

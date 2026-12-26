@@ -53,9 +53,13 @@ const SECTIONS = [
       "Mobil uygulama Firebase SDK aracılığıyla analitik ve kimlik doğrulama amaçlı teknik tanımlayıcılar kullanmaktadır. Bu tanımlayıcılar, oturumunuzu sürdürmek ve uygulamanın güvenli çalışmasını sağlamak amacıyla kullanılır.",
   },
   {
-    title: "9. Güncellemeler",
+    title: "9. Yazarlık, Jeton ve Ödeme Verileri",
+    content: "Yazarlık başvurusunda okunma ve takipçi sayıları; jeton işlemlerinde satın alma ve harcama kayıtları; ödeme talebinde ad soyad, IBAN ve doğum tarihi (yaş kontrolü) işlenir. Ödeme bilgilerini yalnızca yetkili admin görür; ödeme ve muhasebe kayıtları yasal saklama süresince tutulur. Satın alma doğrulaması için kullanıcı kimlik numarası ve işlem bilgisi RevenueCat ve Google Play ile paylaşılır.",
+  },
+  {
+    title: "10. Güncellemeler",
     content:
-      "Bu metin zaman zaman güncellenebilir. Önemli değişikliklerde uygulama içi bildirim yapılacaktır. Son güncelleme: Haziran 2025.",
+      "Bu metin zaman zaman güncellenebilir. Önemli değişikliklerde uygulama içi bildirim yapılacaktır. Son güncelleme: Aralık 2026.",
   },
 ];
 

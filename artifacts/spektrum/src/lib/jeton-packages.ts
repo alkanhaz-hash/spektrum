@@ -25,7 +25,7 @@ export const JETON_PACKAGES: JetonPackage[] = [
     jetonAmount: 300,
     bonusAmount: 0,
     totalJeton: 300,
-    priceTRY: null,        // ödeme entegrasyonunda: 144.99
+    priceTRY: null,        // ödeme entegrasyonunda: 99.99
     unitPriceTRY: null,    // 0.483
     popular: false,
   },
@@ -35,7 +35,7 @@ export const JETON_PACKAGES: JetonPackage[] = [
     jetonAmount: 500,
     bonusAmount: 75,
     totalJeton: 575,
-    priceTRY: null,        // ödeme entegrasyonunda: 229.99
+    priceTRY: null,        // ödeme entegrasyonunda: 179.99
     unitPriceTRY: null,    // 0.400
     popular: true,
   },
@@ -45,7 +45,7 @@ export const JETON_PACKAGES: JetonPackage[] = [
     jetonAmount: 1000,
     bonusAmount: 200,
     totalJeton: 1200,
-    priceTRY: null,        // ödeme entegrasyonunda: 449.99
+    priceTRY: null,        // ödeme entegrasyonunda: 359.99
     unitPriceTRY: null,    // 0.375
     popular: false,
   },
@@ -55,7 +55,7 @@ export const JETON_PACKAGES: JetonPackage[] = [
     jetonAmount: 2000,
     bonusAmount: 500,
     totalJeton: 2500,
-    priceTRY: null,        // ödeme entegrasyonunda: 849.99
+    priceTRY: null,        // ödeme entegrasyonunda: 719.99
     unitPriceTRY: null,    // 0.340
     popular: false,
   },

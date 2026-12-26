@@ -17,7 +17,7 @@ export const JETON_PACKAGES: JetonPackage[] = [
     jetonAmount: 300,
     bonusAmount: 0,
     totalJeton: 300,
-    priceTRY: 144.99,
+    priceTRY: 99.99,
     popular: false,
   },
   {
@@ -27,7 +27,7 @@ export const JETON_PACKAGES: JetonPackage[] = [
     jetonAmount: 500,
     bonusAmount: 75,
     totalJeton: 575,
-    priceTRY: 229.99,
+    priceTRY: 179.99,
     popular: true,
   },
   {
@@ -37,7 +37,7 @@ export const JETON_PACKAGES: JetonPackage[] = [
     jetonAmount: 1000,
     bonusAmount: 200,
     totalJeton: 1200,
-    priceTRY: 449.99,
+    priceTRY: 359.99,
     popular: false,
   },
   {
@@ -47,7 +47,7 @@ export const JETON_PACKAGES: JetonPackage[] = [
     jetonAmount: 2000,
     bonusAmount: 500,
     totalJeton: 2500,
-    priceTRY: 849.99,
+    priceTRY: 719.99,
     popular: false,
   },
 ];

@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   StyleSheet,
   ActivityIndicator,
+  Alert,
   Dimensions,
   Modal,
   TextInput,
@@ -21,6 +22,8 @@ import { useReadingAnalytics } from "@/hooks/useReadingAnalytics";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLocale } from "@/contexts/LocaleContext";
 import ChapterAudioSection from "@/components/ChapterAudioSection";
+import { Button, Card } from "@/components/MoneyUi";
+import { getChapterContent, getMe, unlockChapter } from "@/lib/monetization";
 import {
   getChapter,
   getChapters,
@@ -252,6 +255,9 @@ export default function ReaderScreen() {
 
   const [chapter, setChapter] = useState<Chapter | null>(null);
   const [allChapters, setAllChapters] = useState<Chapter[]>([]);
+  const [lock, setLock] = useState<{ price: number | null; balance: number | null } | null>(null);
+  const [unlocking, setUnlocking] = useState(false);
+  const [reload, setReload] = useState(0);
   const [loading, setLoading] = useState(true);
   const [fontSizeIdx, setFontSizeIdx] = useState(0);
   const [showControls, setShowControls] = useState(true);
@@ -274,15 +280,45 @@ export default function ReaderScreen() {
     if (!sid || !cid) return;
     setLoading(true);
     Promise.all([getChapter(cid), getChapters(sid), getInlineComments(cid)])
-      .then(([ch, all, cms]) => {
-        setChapter(ch);
+      .then(async ([ch, all, cms]) => {
+        let visible = ch;
+        let nextLock: { price: number | null; balance: number | null } | null = null;
+        if (ch?.isPaid) {
+          try {
+            const access = await getChapterContent(cid);
+            if (access.content) visible = { ...ch, content: access.content };
+            else if (access.locked) {
+              const balance = user ? await getMe().then(me => me.wallet.purchased + me.wallet.earned).catch(() => null) : null;
+              nextLock = { price: access.price ?? null, balance };
+            }
+          } catch {
+            nextLock = { price: null, balance: null };
+          }
+        }
+        setLock(nextLock);
+        setChapter(visible);
         setAllChapters(all);
         setComments(cms);
         if (sid) incrementStoryRead(sid).catch(() => {});
       })
       .catch(() => {})
       .finally(() => setLoading(false));
-  }, [sid, cid]);
+  }, [sid, cid, user?.uid, reload]);
+
+  const unlock = async () => {
+    if (!user) { router.push("/auth"); return; }
+    if (lock?.price == null) { setReload(value => value + 1); return; }
+    if (lock.balance != null && lock.balance < lock.price) { router.push("/jetonlar"); return; }
+    setUnlocking(true);
+    try {
+      await unlockChapter(cid, lock.price);
+    } catch (error) {
+      Alert.alert("Bölüm açılamadı", (error as Error).message);
+    } finally {
+      setUnlocking(false);
+      setReload(value => value + 1);
+    }
+  };
 
   const currentIdx = allChapters.findIndex((c) => c.id === cid);
   const prevChapter = currentIdx > 0 ? allChapters[currentIdx - 1] : null;
@@ -423,7 +459,7 @@ export default function ReaderScreen() {
                 {t("Bölümde içerik bulunmuyor.")}
               </Text>
             )}
-            <ChapterAudioSection chapterId={cid} />
+            {!lock && <ChapterAudioSection chapterId={cid} />}
           </>
         }
         renderItem={({ item: p, index: i }) => {
@@ -454,6 +490,20 @@ export default function ReaderScreen() {
         }}
         ListFooterComponent={
           <>
+            {lock && (
+              <Card>
+                <Feather name="lock" size={22} color={colors.primary} />
+                <Text style={{ color: colors.foreground, fontSize: 16, fontFamily: "Inter_700Bold" }}>Bu bölümün devamı kilitli</Text>
+                <Text style={{ color: colors.mutedForeground, fontSize: 12 }}>
+                  {lock.price == null ? "Erişim bilgisi alınamadı."
+                    : `${lock.price} jetonla kalıcı olarak aç.${lock.balance == null ? "" : ` Bakiyen: ${lock.balance} jeton.`}`}
+                </Text>
+                <Button busy={unlocking} onPress={() => void unlock()} label={
+                  !user ? "Açmak için giriş yap" : lock.price == null ? "Tekrar dene"
+                    : lock.balance != null && lock.balance < lock.price ? "Jeton al" : `${lock.price} jetonla aç`
+                } />
+              </Card>
+            )}
             {comments.length > 0 && (
               <View style={[styles.totalRow, { borderTopColor: colors.border }]}>
                 <Feather name="message-circle" size={14} color={colors.mutedForeground} />

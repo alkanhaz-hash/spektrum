@@ -1,3 +1,4 @@
+import { withFullContent } from "./monetization";
 import {
   collection,
   doc,
@@ -464,9 +465,8 @@ export async function updateChapter(id: string, data: { title: string; content: 
 export async function getPendingChapters(): Promise<(Chapter & { storyTitle?: string })[]> {
   const q = query(collection(db, "chapters"), where("status", "==", "pending_review"));
   const snap = await getDocs(q);
-  return snap.docs
-    .map(d => ({ id: d.id, ...d.data() } as Chapter))
-    .sort((a, b) => (a.createdAt?.seconds ?? 0) - (b.createdAt?.seconds ?? 0));
+  const chapters = await Promise.all(snap.docs.map(d => withFullContent({ id: d.id, ...d.data() } as Chapter)));
+  return chapters.sort((a, b) => (a.createdAt?.seconds ?? 0) - (b.createdAt?.seconds ?? 0));
 }
 
 // ─── INLINE COMMENTS ─────────────────────────────────────────────────────────

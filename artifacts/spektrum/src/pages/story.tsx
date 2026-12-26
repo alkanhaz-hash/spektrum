@@ -336,7 +336,7 @@ export default function StoryPage() {
                     <div>
                       <span className="text-xs text-muted-foreground mb-1 block">{t("Bölüm")} {ch.order}</span>
                       <h3 className="font-semibold group-hover:text-primary transition-colors">{ch.title}</h3>
-                      <span className="text-xs text-muted-foreground">{ch.wordCount.toLocaleString("tr-TR")} kelime · {ch.readCount.toLocaleString("tr-TR")} okuma</span>
+                      <span className="text-xs text-muted-foreground">{ch.wordCount.toLocaleString("tr-TR")} kelime · {ch.readCount.toLocaleString("tr-TR")} okuma{ch.isPaid ? ` · 🔒 ${ch.price} jeton` : ""}</span>
                     </div>
                     <ChevronRight className="w-5 h-5 text-muted-foreground group-hover:text-primary transition-colors" />
                   </div>

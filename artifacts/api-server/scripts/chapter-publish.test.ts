@@ -50,7 +50,8 @@ test("publication checks ownership and moderation on the server and commits free
     assert.equal((await publish({}, false)).status, 401);
     assert.equal((await publish({ storyId: "../book" })).status, 400);
     assert.equal((await publish({ content: "kısa" })).status, 400);
-    const created = await publish({ isPaid: true, price: 500, status: "rejected" });
+    assert.equal((await publish({ isPaid: true, price: 500 })).status, 400, "only listed prices may be charged");
+    const created = await publish({ price: 500, status: "rejected" });
     assert.equal(created.status, 200);
     const first = await created.json() as any;
     assert.equal(first.action, "approved");

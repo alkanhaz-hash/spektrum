@@ -59,6 +59,13 @@ export default function KvkkPage() {
               </p>
             </section>
 
+            <section>
+              <h2 className="text-base font-semibold text-foreground mb-2">5. Yazarlık, Jeton ve Ödeme Verileri</h2>
+              <p>
+                Yazarlık başvurusunda okunma ve takipçi sayıları; jeton işlemlerinde satın alma ve harcama kayıtları; ödeme talebinde ad soyad, IBAN ve doğum tarihi (yaş kontrolü) işlenir. Ödeme bilgilerini yalnızca yetkili admin görür; ödeme ve muhasebe kayıtları yasal saklama süresince tutulur. Satın alma doğrulaması için kullanıcı kimlik numarası ve işlem bilgisi RevenueCat ve Google Play ile paylaşılır.
+              </p>
+            </section>
+
           </div>
         </motion.div>
       </div>

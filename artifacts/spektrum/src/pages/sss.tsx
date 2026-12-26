@@ -30,7 +30,7 @@ const SORULAR = [
   },
   {
     soru: "Nasıl para kazanabilirim?",
-    cevap: `SPEKTRUM'da yazarlar içeriklerini ücretli olarak yayınlayabilir:\n\n**Ücretli Bölüm Sistemi:**\n• Bölüm yayınlarken "Ücretli" seçeneğini işaretleyin.\n• Ücretlendirme kelime bazlı tarifeden otomatik hesaplanır.\n• Okuyucular bölümü okumak için jeton kullanır.\n• Jetonlar yazarın hesabına aktarılır.\n\n**Ödeme:**\n• Kazandığınız jetonları gerçek paraya çevirme işlemleri hesap ayarları üzerinden gerçekleştirilecektir.\n• Minimum çekim miktarı bilgisi için hesap ayarlarını inceleyiniz.\n\nSorularınız için destek@spektrum.com.tr adresine yazabilirsiniz.`
+    cevap: "Profil menüsünden \"Yazar Ol\" ile yazarlık sözleşmesini kabul edip başvur. Moderatör onayından sonra bölümlerini jetonla açılır yapabilirsin. Açılışların %80'i senin olur. Kazandığın jetonları Yazar Paneli'nden paraya çevirme talebi açabilirsin."
   },
 ];
 

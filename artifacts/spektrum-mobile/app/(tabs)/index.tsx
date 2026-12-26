@@ -22,12 +22,14 @@ import MobileStatusBar from "@/components/MobileStatusBar";
 import { useLocale } from "@/contexts/LocaleContext";
 import { translateGenre } from "@workspace/spektrum-i18n";
 import { getGenreImage } from "@/lib/genre-images";
+import BoostedStories from "@/components/BoostedStories";
 
 const { width: SCREEN_W } = Dimensions.get("window");
 const CARD_W = (SCREEN_W - 48) / 2;
 const HERO_GRADIENT = ["#f8f7ff", "#ede9fe", "#e0f2fe"] as const;
 
 /* ── Hero Section — Web sitesindeki gibi —──────────────────────────── */
+
 function HeroSection() {
   const colors = useColors();
   const { t } = useLocale();
@@ -267,6 +269,7 @@ export default function HomeScreen() {
 
         {/* Hero */}
         <HeroSection />
+        <BoostedStories />
 
         {/* Trend Olanlar */}
         <View style={styles.section}>

@@ -22,6 +22,7 @@ import {
 import { auth, db } from "./firebase";
 import { hasStoryLike, setStoryLike } from "@workspace/story-reactions";
 import { notifyNewMessage, notifyPushEvent } from "./push-notifications";
+import { withFullContent } from "./monetization";
 
 // ─── Tipler ───────────────────────────────────────────────────────────────────
 
@@ -789,7 +790,7 @@ export function subscribeJetonTransactions(
 export async function getPendingChapters(): Promise<(Chapter & { storyTitle?: string })[]> {
   const q = query(collection(db, "chapters"), where("status", "==", "pending_review"));
   const snap = await getDocs(q);
-  const chapters = snap.docs.map(d => ({ id: d.id, ...d.data() } as Chapter));
+  const chapters = await Promise.all(snap.docs.map(d => withFullContent({ id: d.id, ...d.data() } as Chapter)));
   const enriched = await Promise.all(
     chapters.map(async ch => {
       try {

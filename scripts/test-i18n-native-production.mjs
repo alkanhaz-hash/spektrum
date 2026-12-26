@@ -44,6 +44,7 @@ function productionModule(source, filename, locale = "tr") {
     "@/contexts/AuthContext": { useAuth: () => ({ user: null }) },
     "@/lib/firestore-service": { GENRES: [] },
     "@/lib/genre-images": { getGenreImage: () => null },
+    "@/components/BoostedStories": { __esModule: true, default: "BoostedStories" },
     "@/components/MobileStatusBar": { __esModule: true, default: "MobileStatusBar" },
     "@workspace/spektrum-i18n": { translateGenre: (_locale, genre) => genre },
   };

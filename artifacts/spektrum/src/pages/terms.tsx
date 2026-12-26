@@ -61,7 +61,28 @@ export default function TermsPage() {
             </section>
 
             <section>
-              <h2 className="text-base font-semibold text-foreground mb-2">4. Yürürlük</h2>
+              <h2 className="text-base font-semibold text-foreground mb-2">4. Ücretli Bölümler ve Jetonlar</h2>
+              <p>
+                Onaylı yazarlar bölümlerini jetonla açılır yapabilir. Satın alınan jetonlar yalnızca platform içinde (bölüm açma ve öne çıkarma) harcanır; nakde çevrilmez. Açılan bölümün jeton bedeli iade edilmez; yasal haklar saklıdır. Jeton satın alımı Google Play üzerinden yapılır.
+              </p>
+            </section>
+
+            <section>
+              <h2 className="text-base font-semibold text-foreground mb-2">5. Yazarlık ve Gelir Paylaşımı</h2>
+              <p>
+                Ücretli bölüm açmak için ayrıca yazarlık sözleşmesi kabul edilip başvuru onaylanmalıdır. Okuyucuların bölüm açmak için harcadığı jetonların %80'i yazara, %20'si platform masrafları için SPEKTRUM'a aittir. Kazanılan jetonlar, panelde gösterilen kur, asgari tutar ve koşullarla paraya çevrilebilir; yasal kesintiler uygulanabilir.
+              </p>
+            </section>
+
+            <section>
+              <h2 className="text-base font-semibold text-foreground mb-2">6. Telif Gelirleri</h2>
+              <p>
+                Eserin telif hakkı yazarda kalır. SPEKTRUM aracılığıyla eserden doğan telif gelirlerinde (basılı yayın, dizi/film uyarlaması, sesli yayın ve benzeri lisanslar) SPEKTRUM'un payı %30, yazarın payı %70'tir. Her lisans veya hak devri için yazardan ayrıca yazılı onay ve sözleşme alınır.
+              </p>
+            </section>
+
+            <section>
+              <h2 className="text-base font-semibold text-foreground mb-2">7. Yürürlük</h2>
               <p>
                 Kullanıcı, kayıt ekranında yer alan "Kullanıcı Sözleşmesini okudum, onaylıyorum" kutucuğunu
                 işaretleyerek bu sözleşmenin tüm şartlarını kabul etmiş sayılır.

@@ -28,6 +28,7 @@ import { uploadUserAvatar, uploadUserCover } from "@/lib/storage-service";
 import { getProfileSaveError } from "@/lib/profile-upload-error";
 import { getPublicProfileUrl } from "@/lib/share-links";
 import { useLocale } from "@/contexts/LocaleContext";
+import AuthorMenuRows from "@/components/AuthorMenuRows";
 
 // ─── ROZET SİSTEMİ ───────────────────────────────────────────────────────────
 
@@ -668,6 +669,7 @@ export default function ProfileScreen() {
 
           {/* Menü */}
           <View style={[s.menuSection, { borderColor: colors.border }]}>
+            <AuthorMenuRows />
             <TouchableOpacity style={[s.menuRow, { borderColor: colors.border }]} onPress={() => router.push("/anonymous-questions")}>
               <View style={[s.menuIconWrap, { backgroundColor: colors.primary + "18" }]}><Feather name="help-circle" size={17} color={colors.primary} /></View>
               <View style={{ flex: 1 }}>

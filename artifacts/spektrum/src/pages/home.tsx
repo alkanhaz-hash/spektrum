@@ -1,3 +1,4 @@
+import BoostedStories from "@/components/BoostedStories";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useGetTrendingStories } from "@workspace/api-client-react";
 import { Link } from "wouter";
@@ -90,6 +91,8 @@ export default function HomePage() {
             </div>
           </motion.div>
         </section>
+
+        <BoostedStories />
 
         {/* Trending Section */}
         <section className="mb-16">

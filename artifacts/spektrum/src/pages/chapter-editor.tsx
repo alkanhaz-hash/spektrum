@@ -1,3 +1,4 @@
+import { getChapterContent, getMe, getMoneyConfig } from "@/lib/monetization";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useParams, useLocation } from "wouter";
 import { useEffect, useState, useRef, useCallback, useMemo } from "react";
@@ -210,6 +211,18 @@ export default function ChapterEditorPage() {
   const [moderationStatus, setModerationStatus] = useState<ModerationStatus>("idle");
   const [moderationReason, setModerationReason] = useState<string | null>(null);
   const [nextOrder, setNextOrder] = useState(1);
+  const [price, setPrice] = useState(0);
+  const [prices, setPrices] = useState<number[]>([]);
+  const [minPaidWords, setMinPaidWords] = useState(100);
+  const [loadError, setLoadError] = useState(false);
+  const livePaidRef = useRef(false);
+
+  useEffect(() => {
+    Promise.all([getMe(), getMoneyConfig()]).then(([me, config]) => {
+      setPrices(me.authorStatus === "approved" ? config.chapterPrices : []);
+      setMinPaidWords(config.minPaidWords);
+    }).catch(() => {});
+  }, [user?.uid]);
 
   const form = useForm<FormData>({
     resolver: zodResolver(schema),
@@ -225,11 +238,19 @@ export default function ChapterEditorPage() {
       return;
     }
     getChapter(chapterId)
-      .then(ch => {
+      .then(async ch => {
+        if (ch?.isPaid) {
+          // The public document only holds the preview; editing it would destroy the chapter.
+          const full = await getChapterContent(chapterId);
+          if (full.content) ch = { ...ch, content: full.content };
+          else if (full.paid) throw new Error("locked");
+          setPrice(full.price ?? ch.price ?? 0);
+          livePaidRef.current = ch.status === "published";
+        }
         if (ch) { setChapter(ch); form.reset({ title: ch.title, content: ch.content }); }
         setLoading(false);
       })
-      .catch(() => setLoading(false));
+      .catch(() => { setLoadError(true); setLoading(false); });
   }, [chapterId, storyId, user]);
 
   const contentVal = form.watch("content");
@@ -244,13 +265,13 @@ export default function ChapterEditorPage() {
   const publishedRef = useRef(false);
 
   useEffect(() => {
-    if (!hasTextChanges || !titleVal || !contentVal || chapterId === "new") return;
+    if (loadError || livePaidRef.current || !hasTextChanges || !titleVal || !contentVal || chapterId === "new") return;
     if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
     autoSaveTimer.current = setTimeout(async () => {
       if (publishedRef.current) return; // Yayınlandıysa auto-save çalışmasın
       setAutoSaveLabel("saving");
       try {
-        const write = updateChapter(chapterId, { title: titleVal, content: contentVal, status: "draft", wordCount });
+        const write = updateChapter(chapterId, { title: titleVal, content: contentVal, status: "draft", wordCount, isPaid: price > 0, price });
         autoSaveInFlight.current = write;
         await write;
         setAutoSaveLabel("saved");
@@ -262,7 +283,7 @@ export default function ChapterEditorPage() {
       }
     }, 3000);
     return () => { if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current); };
-  }, [contentVal, titleVal, chapterId, hasTextChanges]);
+  }, [contentVal, titleVal, chapterId, hasTextChanges, price, loadError]);
 
   const saveDraft = async () => {
     const data = form.getValues();
@@ -275,12 +296,12 @@ export default function ChapterEditorPage() {
       if (chapterId === "new") {
         const newId = await createChapter({
           storyId, title: data.title, content: data.content, order: nextOrder,
-          wordCount, status: "draft", isPaid: false, price: 0,
+          wordCount, status: "draft", isPaid: price > 0, price,
         });
         toast({ title: "Taslak kaydedildi" });
         setLocation(`/write/${storyId}/chapter/${newId}`);
       } else {
-        await updateChapter(chapterId, { title: data.title, content: data.content, status: "draft", wordCount, isPaid: false, price: 0 });
+        await updateChapter(chapterId, { title: data.title, content: data.content, status: "draft", wordCount, isPaid: price > 0, price });
         toast({ title: "Taslak güncellendi" });
       }
     } catch {
@@ -293,6 +314,10 @@ export default function ChapterEditorPage() {
   const publishChapter = async (data: FormData) => {
     if (audioPending) {
       toast({ title: "Ses yüklemesi tamamlanmadı", description: "Önce sesi yükle veya seçilen kayıttan vazgeç." });
+      return;
+    }
+    if (price > 0 && wordCount < minPaidWords) {
+      toast({ title: "Ücretli bölüm çok kısa", description: `Ücretli bölüm en az ${minPaidWords} kelime olmalı.` });
       return;
     }
     // Auto-save timer'ı hemen iptal et — "draft" override'ı engelle
@@ -308,6 +333,7 @@ export default function ChapterEditorPage() {
       const result = await publishChapterContent({
         storyId, chapterId: chapterId === "new" ? undefined : chapterId,
         title: data.title, content: data.content, order: nextOrder,
+        isPaid: price > 0, price,
       });
 
       if (result.action === "rejected") {
@@ -343,6 +369,15 @@ export default function ChapterEditorPage() {
     <AppLayout>
       <div className="max-w-3xl mx-auto px-4 py-10 space-y-4">
         {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-12 rounded-xl" />)}
+      </div>
+    </AppLayout>
+  );
+
+  if (loadError) return (
+    <AppLayout>
+      <div className="max-w-md mx-auto px-4 py-20 text-center space-y-3">
+        <p>Bölümün tam metni yüklenemedi. Metnini korumak için düzenleme açılmadı.</p>
+        <button className="text-primary underline" onClick={() => window.location.reload()}>Tekrar dene</button>
       </div>
     </AppLayout>
   );
@@ -460,6 +495,24 @@ export default function ChapterEditorPage() {
                   </motion.div>
                 )}
               </AnimatePresence>
+
+              <div className="rounded-xl border border-border p-4 space-y-2">
+                <p className="text-sm font-semibold">Bölüm erişimi</p>
+                {prices.length > 0 || price > 0 ? (
+                  <>
+                    <select value={price} onChange={e => setPrice(Number(e.target.value))} aria-label="Bölüm fiyatı"
+                      className="bg-background border border-border rounded-lg px-3 py-2 text-sm">
+                      <option value={0}>Ücretsiz</option>
+                      {prices.map(value => <option key={value} value={value}>{value} jeton</option>)}
+                    </select>
+                    <p className="text-xs text-muted-foreground">
+                      {price > 0 ? "İlk kısım ücretsiz önizleme olur. Açılışların %80'i senin. Değişiklik \"Yayınla\" ile geçerli olur." : "Bu bölümü herkes ücretsiz okur."}
+                    </p>
+                  </>
+                ) : (
+                  <Link href="/yazar-paneli" className="text-sm text-primary underline">Ücretli bölüm açmak için yazar onayı gerekir. Başvur →</Link>
+                )}
+              </div>
 
               {/* Sesli bölüm */}
               <ChapterAudioSection

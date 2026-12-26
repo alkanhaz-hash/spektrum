@@ -1,3 +1,4 @@
+import { getChapterContent, getMe, unlockChapter } from "@/lib/monetization";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useParams, Link, useLocation } from "wouter";
 import { useEffect, useState } from "react";
@@ -130,6 +131,9 @@ export default function ReadPage() {
   const [story, setStory] = useState<Story | null>(null);
   const [chapter, setChapter] = useState<Chapter | null>(null);
   const [allChapters, setAllChapters] = useState<Chapter[]>([]);
+  const [lock, setLock] = useState<{ price: number | null; balance: number | null } | null>(null);
+  const [unlocking, setUnlocking] = useState(false);
+  const [reload, setReload] = useState(0);
   const [comments, setComments] = useState<InlineComment[]>([]);
   const [loading, setLoading] = useState(true);
   const [openThread, setOpenThread] = useState<number | null>(null);
@@ -166,7 +170,7 @@ export default function ReadPage() {
     Promise.all([
       getStory(storyId),
       getChapter(chapterId),
-    ]).then(([s, ch]) => {
+    ]).then(async ([s, ch]) => {
       // Güvenlik: taslak/reddedilen bölüm yalnızca yazar ve moderatör/admin görebilir
       if (ch && ch.status !== "published"
           && user?.uid !== s?.authorId
@@ -175,8 +179,23 @@ export default function ReadPage() {
         setLocation(`/story/${storyId}`);
         return;
       }
+      let visible = ch;
+      let nextLock: { price: number | null; balance: number | null } | null = null;
+      if (ch?.isPaid) {
+        try {
+          const access = await getChapterContent(chapterId);
+          if (access.content) visible = { ...ch, content: access.content };
+          else if (access.locked) {
+            const balance = user ? await getMe().then(me => me.wallet.purchased + me.wallet.earned).catch(() => null) : null;
+            nextLock = { price: access.price ?? null, balance };
+          }
+        } catch {
+          nextLock = { price: null, balance: null };
+        }
+      }
+      setLock(nextLock);
       setStory(s);
-      setChapter(ch);
+      setChapter(visible);
       setLoading(false);
       // Firestore kuralı isSignedIn() gerektiriyor; kullanıcı yokken
       // sessionStorage anahtarını YAZMA — auth yüklenince tekrar dener.
@@ -197,7 +216,21 @@ export default function ReadPage() {
         .then(cmts => setComments(cmts))
         .catch(() => {});
     }).catch(() => setLoading(false));
-  }, [storyId, chapterId, user?.uid, profile?.role]);
+  }, [storyId, chapterId, user?.uid, profile?.role, reload]);
+
+  const unlock = async () => {
+    if (!user) { setLocation("/auth"); return; }
+    if (!chapterId || lock?.price == null) { setReload(value => value + 1); return; }
+    if (lock.balance != null && lock.balance < lock.price) { setLocation("/jetonlar"); return; }
+    setUnlocking(true);
+    try {
+      await unlockChapter(chapterId, lock.price);
+    } catch (error) {
+      toast({ title: "Bölüm açılamadı", description: (error as Error).message, variant: "destructive" });
+    }
+    setUnlocking(false);
+    setReload(value => value + 1);
+  };
 
   const paragraphs = chapter?.content.split(/\n+/).filter(p => p.trim()) ?? [];
 
@@ -405,7 +438,7 @@ export default function ReadPage() {
         </div>
 
         <div className="mb-6">
-          <ChapterAudioSection key={chapter.id} chapterId={chapter.id} />
+          {!lock && <ChapterAudioSection key={chapter.id} chapterId={chapter.id} />}
         </div>
 
         {/* Content with inline comments */}
@@ -454,6 +487,20 @@ export default function ReadPage() {
             );
           })}
         </div>
+
+        {lock && (
+          <div className="mt-6 p-6 rounded-2xl border border-primary/30 bg-primary/5 text-center space-y-3">
+            <p className="font-semibold">🔒 Bu bölümün devamı kilitli</p>
+            <p className="text-sm text-muted-foreground">
+              {lock.price == null ? "Erişim bilgisi alınamadı."
+                : `${lock.price} jetonla kalıcı olarak aç.${lock.balance == null ? "" : ` Bakiyen: ${lock.balance} jeton.`}`}
+            </p>
+            <button onClick={() => void unlock()} disabled={unlocking} className="px-5 py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-semibold disabled:opacity-60">
+              {!user ? "Açmak için giriş yap" : lock.price == null ? "Tekrar dene"
+                : lock.balance != null && lock.balance < lock.price ? "Bakiye yetersiz — Jetonlarım" : unlocking ? "Açılıyor..." : `${lock.price} jetonla aç`}
+            </button>
+          </div>
+        )}
 
         {/* Chapter nav */}
         <div className="flex items-center justify-between mt-16 pt-8 border-t border-border">

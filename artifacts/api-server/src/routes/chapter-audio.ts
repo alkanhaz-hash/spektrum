@@ -88,7 +88,9 @@ async function access(chapterId: string, uid: string, manage = false) {
   if (!chapter || !validAudioId(chapter.storyId)) throw new AudioError(404, "Bölüm bulunamadı.");
   const story = (await db.collection("stories").doc(chapter.storyId).get()).data();
   const account = await profile(uid);
-  if (!story || (manage ? !uid || story.authorId !== uid : !canReadAudio(chapter, story, uid, account.role)))
+  const unlocked = chapter.isPaid === true && !!uid
+    && (await db.collection("chapterUnlocks").doc(`${uid}_${chapterId}`).get()).exists;
+  if (!story || (manage ? !uid || story.authorId !== uid : !canReadAudio(chapter, story, uid, account.role, unlocked)))
     throw new AudioError(403, "Bu bölüme erişim iznin yok.");
   return { chapter, story, account };
 }

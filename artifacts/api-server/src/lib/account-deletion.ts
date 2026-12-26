@@ -376,6 +376,10 @@ export async function deleteAccountData(uid: string): Promise<AccountDeletionRes
       ["anonymousQuestions", "senderUid"],
       ["anonymousQuestionsV2", "targetUid"],
       ["jetonTransactions", "uid"],
+      ["walletTransactions", "uid"],
+      ["chapterUnlocks", "uid"],
+      ["paidChapterContent", "authorUid"],
+      ["storyBoosts", "authorUid"],
     ] as const;
     const independentRefs = await Promise.all(
       independentCollections.map(([collectionName, field]) =>
@@ -383,6 +387,15 @@ export async function deleteAccountData(uid: string): Promise<AccountDeletionRes
       ),
     );
     progress.firestoreDocuments += await deleteRefs(db, independentRefs.flat());
+    progress.firestoreDocuments += await deleteRefs(db, [
+      db.collection("wallets").doc(uid), db.collection("authorAccounts").doc(uid),
+    ]);
+    // Payout rows stay as accounting records, without the bank details or name once paid
+    // out or cancelled. Paid rows keep them: they are the proof of payment.
+    const payoutRows = await db.collection("payoutRequests").where("uid", "==", uid).get();
+    await Promise.all(payoutRows.docs.filter(row => row.data().status !== "paid").map(row => row.ref.update({
+      status: "cancelled", fullName: FieldValue.delete(), iban: FieldValue.delete(),
+    })));
     await Promise.all([
       scrubArrayReference(db, "statuses", "viewedBy", uid),
       scrubArrayReference(db, "inlineComments", "likedBy", uid),
@@ -432,6 +445,9 @@ export async function deleteAccountData(uid: string): Promise<AccountDeletionRes
       collectMatchingRefs(db, "reports", "reporterId", "==", uid),
       collectMatchingRefs(db, "reports", "reportedId", "==", uid),
       collectMatchingRefs(db, "jetonTransactions", "uid", "==", uid),
+      collectMatchingRefs(db, "walletTransactions", "uid", "==", uid),
+      collectMatchingRefs(db, "chapterUnlocks", "uid", "==", uid),
+      collectMatchingRefs(db, "paidChapterContent", "authorUid", "==", uid),
       collectMatchingRefs(db, "statuses", "viewedBy", "array-contains", uid),
       collectMatchingRefs(db, "inlineComments", "likedBy", "array-contains", uid),
       collectMatchingRefs(db, "stories", "likedBy", "array-contains", uid),

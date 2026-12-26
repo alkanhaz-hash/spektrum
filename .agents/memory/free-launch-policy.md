@@ -1,15 +1,13 @@
 ---
-name: Ücretsiz mobil yayın kapsamı
-description: Jetonların gizli kalması ve yeniden istenen sesli kitabın ücretsiz, depolama doğrulamasına bağlı açılması.
+name: Jeton, ücretli bölüm ve ses kapsamı
+description: Ücretsiz yayın dönemi bitti; kullanıcının onayladığı gelir kuralları, yazar onayı ve satın alma sağlayıcısı.
 ---
-Jeton, satın alma ve ücretli bölüm akışları gizli ve ücretsiz model dışında kalmalı. Kullanıcı sesli kitap özelliğini yeniden istedi; ses akışı ücretsiz kalmalı ve gerçek depolama erişimi doğrulanmadan açılmamalı.
+Kullanıcı 2026-12-26'da ücretli bölüm, jeton, yazar paneli ve öne çıkarmayı istedi; eski "jetonlar gizli kalsın" kararı geçersiz.
 
-**Why:** Kullanıcı daha önce jeton ve sesli kitap özelliklerini ertelemişti; 2026-12-01 tarihinde sesli kitap özelliğini yeniden eklemeyi istedi. Firebase Spark erişimi ses dosyası yüklemeyi engelleyebildiği için kodun hazır olması tek başına çalışır yayın anlamına gelmez.
+Kurallar: okunma (bölüm açma) jetonunda yazar %80, platform %20; telif gelirinde platform %30; jeton paketleri rakiplerden en az %20 ucuz; ücretsiz yazmak herkese açık, panel/ücretli bölüm/kazanç için sözleşme kabulü + moderatör/admin onayı gerekir (okunma ve takipçiye bakılır).
 
-**How to apply:** Ses özelliğini ücretli/jetonlu yapma. Firebase Storage için Blaze'e geçişi veya başka depolama sağlayıcısına geçişi ayrıca onay almadan yapma. Yükleme, oynatma, erişim kuralları ve gerçek Android arka plan davranışı doğrulanmadan kullanıcıya açma.
+**Why:** Kullanıcı bunları açıkça belirledi.
 
-Kullanıcı Cloudflare R2'yi yalnızca ses dosyaları için onayladı; Firebase kimlik doğrulaması ve diğer veriler korunmalı.
+**How to apply:** Para durumu yalnız istemciye kapalı koleksiyonlarda ve sunucu işlemlerinde tutulur; profil belgesindeki bakiyeye güvenme (istemci yazabilir). Ücretli metin herkese açık bölüm belgesine konmaz. Mobil satın alma sağlayıcısı RevenueCat'tir; bozdurma kuru mağaza komisyonu ve KDV sonrası en düşük net gelirin üstüne çıkmamalı.
 
-**Why:** Kullanıcı R2 seçiminin Firebase altyapısını tamamen bırakmak anlamına gelmesinden endişe etti; tercih yalnızca ses depolamasını kapsıyor.
-
-**How to apply:** R2 onayını fotoğrafları, kullanıcı kayıtlarını veya kitap metinlerini başka sağlayıcıya taşıma izni olarak yorumlama.
+Ses: ayrıca jetonla satılmaz; ücretli bölümün sesi metinle aynı kilidi kullanır. Cloudflare R2 onayı yalnız ses dosyaları içindir; fotoğraf, kullanıcı kaydı veya kitap metni taşıma izni değildir.

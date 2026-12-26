@@ -67,6 +67,8 @@ function RootLayoutNav() {
       <Stack.Screen name="book-import" options={{ headerShown: false }} />
       <Stack.Screen name="chapter-editor/[storyId]" options={{ headerShown: false }} />
       <Stack.Screen name="moderator" options={{ headerShown: false }} />
+      <Stack.Screen name="author-panel" options={{ headerShown: false }} />
+      <Stack.Screen name="jetonlar" options={{ headerShown: false }} />
       <Stack.Screen name="push-settings" options={{ headerShown: false }} />
       <Stack.Screen name="ask/[uid]" options={{ headerShown: false }} />
       <Stack.Screen name="qa/[id]" options={{ headerShown: false }} />

@@ -58,9 +58,9 @@ export function audioRange(header: string | undefined, size: number): { start: n
 export function canReadAudio(
   chapter: { status?: string; isPaid?: boolean },
   story: { authorId?: string; status?: string },
-  uid: string, role?: string,
+  uid: string, role?: string, unlocked = false,
 ) {
   if ((uid && story.authorId === uid) || role === "admin" || role === "moderator") return true;
-  // Never expose paid narration until a server-verifiable entitlement exists.
-  return chapter.status === "published" && ["published", "completed"].includes(story.status ?? "") && chapter.isPaid !== true;
+  // Paid narration needs the same server-recorded unlock as the chapter text.
+  return chapter.status === "published" && ["published", "completed"].includes(story.status ?? "") && (chapter.isPaid !== true || unlocked);
 }

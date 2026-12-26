@@ -45,6 +45,8 @@ import {
 } from "@/lib/firestore-service";
 
 // ─── Yardımcı bileşenler ─────────────────────────────────────────────────────
+import { withFullContent } from "@/lib/monetization";
+import AuthorReviewTab from "@/components/AuthorReviewTab";
 
 function SectionEmpty({ icon, text }: { icon: string; text: string }) {
   const colors = useColors();
@@ -242,7 +244,8 @@ function ReportsTab({ modUid, modName, modAvatar }: { modUid: string; modName: s
             } else if (r.reportedType === "story") {
               detail.story = await getStory(r.reportedId);
             } else if (r.reportedType === "chapter") {
-              const ch = await getChapter(r.reportedId);
+              const found = await getChapter(r.reportedId);
+              const ch = found && await withFullContent(found);
               if (ch) {
                 const st = await getStory(ch.storyId);
                 detail.chapter = { ...ch, storyTitle: st?.title };
@@ -1062,10 +1065,11 @@ const ug = StyleSheet.create({
 
 // ─── Ana Ekran ────────────────────────────────────────────────────────────────
 
-type TabKey = "review" | "reports" | "ban" | "users";
+type TabKey = "review" | "authors" | "reports" | "ban" | "users";
 
 const TABS: { key: TabKey; label: string; icon: string; minRole: "moderator" | "admin" }[] = [
   { key: "review", label: "İnceleme", icon: "eye", minRole: "moderator" },
+  { key: "authors", label: "Yazarlar", icon: "edit-3", minRole: "moderator" },
   { key: "reports", label: "Şikayetler", icon: "alert-triangle", minRole: "moderator" },
   { key: "ban", label: "Askıya Al", icon: "slash", minRole: "moderator" },
   { key: "users", label: "Kullanıcılar", icon: "users", minRole: "admin" },
@@ -1134,6 +1138,7 @@ export default function ModeratorScreen() {
         showsVerticalScrollIndicator={false}
       >
         {tab === "review" && <ReviewTab />}
+        {tab === "authors" && <AuthorReviewTab />}
         {tab === "reports" && user && profile && (
           <ReportsTab
             modUid={user.uid}

@@ -27,6 +27,7 @@ import {
 } from "@/lib/firestore-service";
 import { publishChapterContent } from "@/lib/moderation-service";
 import ChapterAudioSection from "@/components/ChapterAudioSection";
+import { getChapterContent, getMe, getMoneyConfig } from "@/lib/monetization";
 
 type ModerationStatus = "idle" | "checking" | "approved" | "pending_review" | "rejected";
 
@@ -45,6 +46,19 @@ export default function ChapterEditorScreen() {
   const [nextOrder, setNextOrder] = useState(1);
   const [storyLanguage, setStoryLanguage] = useState<"tr" | "en">("tr");
   const [loadedChapterId, setLoadedChapterId] = useState<string | null>(null);
+
+  const [price, setPrice] = useState(0);
+  const [prices, setPrices] = useState<number[]>([]);
+  const [minPaidWords, setMinPaidWords] = useState(100);
+  const [loadError, setLoadError] = useState(false);
+  const livePaidRef = useRef(false);
+
+  useEffect(() => {
+    Promise.all([getMe(), getMoneyConfig()]).then(([me, config]) => {
+      setPrices(me.authorStatus === "approved" ? config.chapterPrices : []);
+      setMinPaidWords(config.minPaidWords);
+    }).catch(() => {});
+  }, [user?.uid]);
 
   const autoSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const publishedRef = useRef(false);
@@ -68,21 +82,29 @@ export default function ChapterEditorScreen() {
       return;
     }
     try {
-      const ch = await getChapter(chapterId);
+      let ch = await getChapter(chapterId);
+      if (ch?.isPaid) {
+        // The public document only holds the preview; editing it would destroy the chapter.
+        const full = await getChapterContent(chapterId);
+        if (full.content) ch = { ...ch, content: full.content };
+        else if (full.paid) throw new Error("locked");
+        setPrice(full.price ?? ch.price ?? 0);
+        livePaidRef.current = ch.status === "published";
+      }
       if (ch) {
         savedTextRef.current = { title: ch.title, content: ch.content };
         setTitle(ch.title);
         setContent(ch.content);
         setLoadedChapterId(ch.id);
       }
-    } catch { /* sessiz */ }
+    } catch { setLoadError(true); }
     setLoading(false);
   }, [chapterId, storyId]);
 
   useEffect(() => { load(); }, [load]);
 
   useEffect(() => {
-    if (!title || !content || !chapterId || (title === savedTextRef.current.title && content === savedTextRef.current.content)) return;
+    if (loadError || livePaidRef.current || !title || !content || !chapterId || (title === savedTextRef.current.title && content === savedTextRef.current.content)) return;
     if (autoSaveTimer.current) { clearTimeout(autoSaveTimer.current); autoSaveTimer.current = null; }
     autoSaveTimer.current = setTimeout(async () => {
       if (publishedRef.current) return;
@@ -92,8 +114,8 @@ export default function ChapterEditorScreen() {
           title,
           content,
           status: "draft",
-          isPaid: false,
-          price: 0,
+          isPaid: price > 0,
+          price,
         });
         autoSaveInFlight.current = write;
         await write;
@@ -107,7 +129,7 @@ export default function ChapterEditorScreen() {
       }
     }, 3000);
     return () => { if (autoSaveTimer.current) { clearTimeout(autoSaveTimer.current); autoSaveTimer.current = null; } };
-  }, [title, content, chapterId]);
+  }, [title, content, chapterId, price, loadError]);
 
   const saveDraft = async () => {
     if (!title.trim() || !content.trim()) {
@@ -123,8 +145,8 @@ export default function ChapterEditorScreen() {
           content: content.trim(),
           order: nextOrder,
           status: "draft",
-          isPaid: false,
-          price: 0,
+          isPaid: price > 0,
+          price,
         });
         router.replace({ pathname: "/chapter-editor/[storyId]", params: { storyId, chapterId: newId } });
       } else {
@@ -132,8 +154,8 @@ export default function ChapterEditorScreen() {
           title: title.trim(),
           content: content.trim(),
           status: "draft",
-          isPaid: false,
-          price: 0,
+          isPaid: price > 0,
+          price,
         };
         await updateChapter(chapterId, updateData);
         Alert.alert("Taslak kaydedildi");
@@ -148,6 +170,7 @@ export default function ChapterEditorScreen() {
   const publishChapter = async () => {
     if (!title.trim()) { Alert.alert("Başlık gerekli"); return; }
     if (content.trim().length < 50) { Alert.alert("İçerik çok kısa", "En az 50 karakter yazmalısın."); return; }
+    if (price > 0 && wordCount < minPaidWords) { Alert.alert("Ücretli bölüm çok kısa", `Ücretli bölüm en az ${minPaidWords} kelime olmalı.`); return; }
     if (!user || !profile) return;
 
     if (profile.banned) {
@@ -165,6 +188,7 @@ export default function ChapterEditorScreen() {
       await autoSaveInFlight.current?.catch(() => {});
       const result = await publishChapterContent({
         storyId, chapterId: chapterId || undefined, title: title.trim(), content: content.trim(), order: nextOrder,
+        isPaid: price > 0, price,
       });
 
       const chapterStatus: Chapter["status"] =
@@ -201,6 +225,16 @@ export default function ChapterEditorScreen() {
     return (
       <View style={[styles.container, styles.center, { backgroundColor: colors.background }]}>
         <ActivityIndicator color={colors.primary} size="large" />
+      </View>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <View style={[styles.container, styles.center, { backgroundColor: colors.background, padding: 24, gap: 12 }]}>
+        <Text style={{ color: colors.foreground, textAlign: "center" }}>Bölümün tam metni yüklenemedi. Metnini korumak için düzenleme açılmadı.</Text>
+        <TouchableOpacity onPress={() => { setLoadError(false); setLoading(true); void load(); }}><Text style={{ color: colors.primary }}>Tekrar dene</Text></TouchableOpacity>
+        <TouchableOpacity onPress={() => router.back()}><Text style={{ color: colors.mutedForeground }}>Geri dön</Text></TouchableOpacity>
       </View>
     );
   }
@@ -333,9 +367,26 @@ export default function ChapterEditorScreen() {
             </View>
           )}
           <View style={[styles.paidSection, { borderColor: colors.border }]}>
-            <Text style={[styles.priceInfoText, { color: colors.mutedForeground }]}>
-              Tüm bölümler şu anda ücretsiz yayımlanır.
-            </Text>
+            <Text style={[styles.fieldLabel, { color: colors.foreground }]}>Bölüm erişimi</Text>
+            {prices.length > 0 || price > 0 ? (
+              <>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                  {[0, ...prices].map(value => (
+                    <TouchableOpacity key={value} onPress={() => setPrice(value)} accessibilityRole="radio" accessibilityState={{ checked: price === value }}
+                      style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: price === value ? colors.primary : colors.border, backgroundColor: price === value ? colors.primary + "22" : "transparent" }}>
+                      <Text style={{ color: price === value ? colors.primary : colors.foreground, fontSize: 13 }}>{value === 0 ? "Ücretsiz" : `${value} jeton`}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+                <Text style={[styles.priceInfoText, { color: colors.mutedForeground }]}>
+                  {price > 0 ? "İlk kısım ücretsiz önizleme olur. Açılışların %80'i senin. Değişiklik \"Yayınla\" ile geçerli olur." : "Bu bölümü herkes ücretsiz okur."}
+                </Text>
+              </>
+            ) : (
+              <TouchableOpacity onPress={() => router.push("/author-panel")} accessibilityRole="button">
+                <Text style={[styles.priceInfoText, { color: colors.primary }]}>Ücretli bölüm açmak için yazar onayı gerekir. Başvur →</Text>
+              </TouchableOpacity>
+            )}
           </View>
           {(!chapterId || loadedChapterId) && (
             <View style={{ marginTop: 12 }}>

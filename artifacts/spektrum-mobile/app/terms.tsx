@@ -38,34 +38,44 @@ const SECTIONS = [
       "SPEKTRUM, Topluluk Kurallarımıza aykırı içerikleri önceden bildirimde bulunmaksızın kaldırma hakkını saklı tutar. Tekrarlayan ihlaller hesabın askıya alınmasına veya kalıcı olarak kapatılmasına yol açabilir.",
   },
   {
-    title: "6. Ücretsiz İçerik",
+    title: "6. Ücretli Bölümler ve Jetonlar",
     content:
-      "SPEKTRUM'daki tüm hikayeler ve bölümler şu anda ücretsiz olarak okunabilir. Uygulama içinden içerik satın almanız gerekmez.",
+      "Onaylı yazarlar bölümlerini jetonla açılır yapabilir. Satın alınan jetonlar yalnızca platform içinde (bölüm açma ve öne çıkarma) harcanır; nakde çevrilmez. Açılan bölümün jeton bedeli iade edilmez; yasal haklar saklıdır. Jeton satın alımı Google Play üzerinden yapılır.",
   },
   {
-    title: "7. Sorumluluk Sınırı",
+    title: "7. Yazarlık ve Gelir Paylaşımı",
+    content:
+      "Ücretli bölüm açmak için ayrıca yazarlık sözleşmesi kabul edilip başvuru onaylanmalıdır. Okuyucuların bölüm açmak için harcadığı jetonların %80'i yazara, %20'si platform masrafları için SPEKTRUM'a aittir. Kazanılan jetonlar, panelde gösterilen kur, asgari tutar ve koşullarla paraya çevrilebilir; yasal kesintiler uygulanabilir.",
+  },
+  {
+    title: "8. Telif Gelirleri",
+    content:
+      "Eserin telif hakkı yazarda kalır. SPEKTRUM aracılığıyla eserden doğan telif gelirlerinde (basılı yayın, dizi/film uyarlaması, sesli yayın ve benzeri lisanslar) SPEKTRUM'un payı %30, yazarın payı %70'tir. Her lisans veya hak devri için yazardan ayrıca yazılı onay ve sözleşme alınır.",
+  },
+  {
+    title: "9. Sorumluluk Sınırı",
     content:
       "SPEKTRUM, kullanıcı tarafından oluşturulan içeriklerden sorumlu değildir. Uygulama 'olduğu gibi' sunulmakta olup hizmet kesintileri için garanti verilmemektedir. Yasal olarak izin verilen azami ölçüde, dolaylı veya sonuç olarak ortaya çıkan zararlardan sorumluluk kabul edilmemektedir.",
   },
   {
-    title: "8. Fikri Mülkiyet",
+    title: "10. Fikri Mülkiyet",
     content:
       "SPEKTRUM markası, logosu, uygulama tasarımı ve yazılımı SPEKTRUM'un fikri mülkiyetidir. Kaynak gösterilmeksizin kopyalanamaz, dağıtılamaz veya ticari amaçla kullanılamaz.",
   },
   {
-    title: "9. Hesap Fesih",
+    title: "11. Hesap Fesih",
     content:
       "İstediğiniz zaman hesabınızı silebilirsiniz. SPEKTRUM, sözleşme ihlali durumunda hesabınızı askıya alabilir veya kalıcı olarak silebilir. Hesap silindiğinde yayınlanmış içerikleriniz de kaldırılır.",
   },
   {
-    title: "10. Uygulanacak Hukuk",
+    title: "12. Uygulanacak Hukuk",
     content:
       "Bu sözleşme Türkiye Cumhuriyeti hukukuna tâbidir. Uyuşmazlıklarda İstanbul Mahkemeleri yetkilidir.",
   },
   {
-    title: "11. Değişiklikler",
+    title: "13. Değişiklikler",
     content:
-      "Bu sözleşme zaman zaman güncellenebilir. Önemli değişiklikler uygulama içi bildirimle duyurulur. Değişikliklerden sonra uygulamayı kullanmaya devam etmeniz, yeni koşulları kabul ettiğiniz anlamına gelir.\n\nSon güncelleme: Haziran 2025.",
+      "Bu sözleşme zaman zaman güncellenebilir. Önemli değişiklikler uygulama içi bildirimle duyurulur. Değişikliklerden sonra uygulamayı kullanmaya devam etmeniz, yeni koşulları kabul ettiğiniz anlamına gelir.\n\nSon güncelleme: Aralık 2026.",
   },
 ];
 

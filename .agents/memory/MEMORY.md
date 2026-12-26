@@ -5,7 +5,7 @@
 - [SPEKTRUM içerik yetkisi](seed-content-scope.md) — yalnızca eski izinli seed yazarları adına içerik üret; bağımsız yeni kullanıcıların kitaplarına dokunma.
 - [Önizleme görüntüsünün zamanlaması](preview-capture-timing.md) — kısa görüntü Firebase yüklenmesini erken yakalayabilir; kayıt erişimi ile gerçek ekran doğrulamasını ayır.
 - [Başlangıç kitabı kapakları](seed-cover-delivery.md) — izinli başlangıç kitaplarının küçük kapakları veri URL'si kullanır; kullanıcı yüklemelerine genelleme.
-- [Ücretsiz mobil yayın](free-launch-policy.md) — jetonlar gizli kalsın; yeniden istenen sesli kitap özelliği ücretsiz ve depolama doğrulamasına bağlı.
+- [Jeton, ücretli bölüm ve ses](free-launch-policy.md) — gelir paylaşımı, yazar onayı, RevenueCat ve para durumunun sunucuda tutulması.
 - [Firebase yükleme engelleri](firebase-storage-availability.md) — quota-exceeded yalnızca alan doluluğu değildir; faturalandırma ve plan durumunu da kontrol et.
 - [Android Google girişi](android-google-sign-in.md) — sessiz cancelled sonucu gerçek iptal olmayabilir; web başarısı Play girişini doğrulamaz.
 - [Expo önizleme izleyicisi](expo-preview-watchers.md) — test görsellerinin geçici kopya dizinleri Metro izleyicisini düşürebilir; uygulama kaynaklarından ayrı tut.

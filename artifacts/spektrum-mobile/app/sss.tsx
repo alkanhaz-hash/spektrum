@@ -33,7 +33,7 @@ const SSS_DATA = [
   },
   {
     q: "Bir hikayeyi kayıt olmadan okuyabilir miyim?",
-    a: "Tüm hikaye ve bölümleri ücretsiz okuyabilirsin. Yorum yapmak ve beğeni bırakmak için hesap oluşturman gerekir.",
+    a: "Ücretsiz bölümleri herkes okuyabilir; yazarın ücretli yaptığı bölümler jetonla açılır. Yorum yapmak ve beğeni bırakmak için hesap oluşturman gerekir.",
   },
   {
     q: "Şifremi unuttum, ne yapmalıyım?",

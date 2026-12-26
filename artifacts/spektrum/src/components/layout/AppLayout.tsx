@@ -1,3 +1,4 @@
+import AuthorMenuLinks from "@/components/AuthorMenuLinks";
 import { ReactNode, useState, useRef, useEffect } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/contexts/AuthContext";
@@ -178,7 +179,7 @@ export function Navbar() {
                 title="Jetonlarım"
               >
                 <Coins className="w-4 h-4 text-amber-500 shrink-0" />
-                <span>{(profile?.jetonBalance ?? 0).toLocaleString("tr-TR")}</span>
+                <span>{t("Jetonlarım")}</span>
               </Link>
 
               {/* Bildirimler — masaüstü */}
@@ -278,9 +279,10 @@ export function Navbar() {
                           <Coins className="w-4 h-4 text-amber-500" />
                           {t("Jetonlarım")}
                         </span>
-                        <span className="font-bold text-amber-600 tabular-nums">{(profile?.jetonBalance ?? 0).toLocaleString("tr-TR")}</span>
+                        
                       </div>
                     </Link>
+                    <AuthorMenuLinks onNavigate={() => setDropdownOpen(false)} />
                     <Link href="/durumlar" onClick={() => setDropdownOpen(false)}>
                       <div className="flex items-center gap-2 px-4 py-3 text-sm hover:bg-muted transition-colors cursor-pointer border-t border-border">
                         <CirclePlus className="w-4 h-4 text-primary" />
@@ -356,6 +358,10 @@ export function Navbar() {
                         </span>
                         <ChevronRight className="w-3.5 h-3.5 text-muted-foreground" />
                       </div>
+                    </Link>
+                    <AuthorMenuLinks onNavigate={() => setSiteMenuOpen(false)} />
+                    <Link href="/jetonlar" onClick={() => setSiteMenuOpen(false)}>
+                      <div className="px-4 py-3 text-sm hover:bg-muted cursor-pointer border-t border-border">{t("Jetonlarım")}</div>
                     </Link>
                     <Link href="/hesap-ayarlari" onClick={() => setSiteMenuOpen(false)}>
                       <div className="flex items-center justify-between gap-2 px-4 py-3 text-sm hover:bg-muted transition-colors cursor-pointer border-t border-border">
