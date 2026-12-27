@@ -279,20 +279,26 @@ export default function WriteScreen() {
           style={[styles.modal, { backgroundColor: colors.background }]}
           behavior={Platform.OS === "ios" ? "padding" : undefined}
         >
-          <View style={[styles.modalHeader, { borderBottomColor: colors.border }]}>
-            <TouchableOpacity onPress={closeModal}>
+          <View
+            style={[
+              styles.modalHeader,
+              {
+                borderBottomColor: colors.border,
+                paddingTop: Platform.OS === "android" ? insets.top + 8 : 14,
+              },
+            ]}
+          >
+            <TouchableOpacity onPress={closeModal} hitSlop={10} style={styles.modalCloseButton}>
               <Feather name="x" size={22} color={colors.mutedForeground} />
             </TouchableOpacity>
             <Text style={[styles.modalTitle, { color: colors.foreground }]}>{t("Yeni Hikaye")}</Text>
-            <TouchableOpacity onPress={handleCreate} disabled={saving}>
-              {saving ? (
-                <ActivityIndicator size="small" color={colors.primary} />
-              ) : (
-                <Text style={[styles.saveBtn, { color: colors.primary }]}>{t("Oluştur")}</Text>
-              )}
-            </TouchableOpacity>
+            <View style={styles.modalHeaderSpacer} />
           </View>
-          <ScrollView contentContainerStyle={styles.modalBody} keyboardShouldPersistTaps="handled">
+          <ScrollView
+            style={styles.modalScroll}
+            contentContainerStyle={styles.modalBody}
+            keyboardShouldPersistTaps="handled"
+          >
             <TouchableOpacity style={[styles.coverPicker, { borderColor: colors.border, backgroundColor: colors.card }]} onPress={pickCover} activeOpacity={0.8}>
               {coverUri ? (
                 <Image source={{ uri: coverUri }} style={styles.coverPickerImage} />
@@ -346,6 +352,9 @@ export default function WriteScreen() {
                     genre === g && { backgroundColor: colors.primary, borderColor: colors.primary },
                   ]}
                   onPress={() => setGenre(g)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: genre === g }}
+                  testID={`story-genre-${g}`}
                 >
                   <Text style={[styles.genreChipText, { color: genre === g ? "#fff" : colors.mutedForeground }]}>
                     {translateGenre(locale, g)}
@@ -378,6 +387,30 @@ export default function WriteScreen() {
               {t("Bu seçim arayüz dilinden bağımsızdır.")}
             </Text>
           </ScrollView>
+          <View
+            style={[
+              styles.modalFooter,
+              {
+                backgroundColor: colors.background,
+                borderTopColor: colors.border,
+                paddingBottom: Math.max(insets.bottom, 12) + 8,
+              },
+            ]}
+          >
+            <TouchableOpacity
+              onPress={handleCreate}
+              disabled={saving}
+              accessibilityRole="button"
+              testID="button-create-story"
+              style={[styles.createButton, { backgroundColor: colors.primary }, saving && styles.createButtonDisabled]}
+            >
+              {saving ? (
+                <ActivityIndicator size="small" color="#fff" />
+              ) : (
+                <Text style={styles.createButtonText}>{t("Oluştur")}</Text>
+              )}
+            </TouchableOpacity>
+          </View>
         </KeyboardAvoidingView>
       </Modal>
     </View>
@@ -433,11 +466,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 14,
     borderBottomWidth: 1,
-    paddingTop: 20,
   },
   modalTitle: { fontSize: 17, fontFamily: "Inter_600SemiBold" },
-  saveBtn: { fontSize: 16, fontFamily: "Inter_600SemiBold" },
+  modalCloseButton: { width: 40, height: 40, alignItems: "flex-start", justifyContent: "center" },
+  modalHeaderSpacer: { width: 40, height: 40 },
+  modalScroll: { flex: 1 },
   modalBody: { padding: 16, gap: 8 },
+  modalFooter: { paddingHorizontal: 16, paddingTop: 12, borderTopWidth: 1 },
+  createButton: { minHeight: 52, borderRadius: 14, alignItems: "center", justifyContent: "center", paddingHorizontal: 20 },
+  createButtonDisabled: { opacity: 0.65 },
+  createButtonText: { color: "#fff", fontSize: 16, fontFamily: "Inter_600SemiBold" },
   coverPicker: {
     height: 160,
     borderRadius: 14,
