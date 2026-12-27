@@ -22,6 +22,17 @@ config.resolver.nodeModulesPaths = [
   path.resolve(workspaceRoot, "node_modules"),
 ];
 
+// The Play in-app update wrapper only needs DeviceInfo's app version. Use
+// Expo's native application module instead of linking a second device-info
+// native package into the Play build.
+config.resolver.extraNodeModules = {
+  ...(config.resolver.extraNodeModules ?? {}),
+  "react-native-device-info": path.resolve(
+    projectRoot,
+    "lib/react-native-device-info-shim.js",
+  ),
+};
+
 // Test evidence is copied through short-lived .copy-* directories. Metro's
 // fallback watcher can crash if one disappears between directory scan/watch.
 config.resolver.blockList = [

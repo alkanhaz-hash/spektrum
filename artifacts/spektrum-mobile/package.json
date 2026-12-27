@@ -76,6 +76,7 @@
     "expo-notifications": "~0.32.17",
     "expo-sharing": "~14.0.8",
     "react-native-purchases": "^9.15.3",
-    "react-native-view-shot": "4.0.3"
+    "react-native-view-shot": "4.0.3",
+    "sp-react-native-in-app-updates": "2.0.0"
   }
 }

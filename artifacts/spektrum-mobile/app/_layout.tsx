@@ -24,6 +24,7 @@ import { useColors } from "@/hooks/useColors";
 import { firebaseInitError } from "@/lib/firebase";
 import { PushRuntime } from "@/components/PushRuntime";
 import ProfileSetupGate from "@/components/ProfileSetupGate";
+import { checkForPlayStoreUpdate } from "@/lib/play-store-updates";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -81,6 +82,10 @@ function RootLayoutNav() {
 function AppShell() {
   const colors = useColors();
   const { mode } = useThemeMode();
+
+  useEffect(() => {
+    void checkForPlayStoreUpdate();
+  }, []);
 
   return (
     <>
