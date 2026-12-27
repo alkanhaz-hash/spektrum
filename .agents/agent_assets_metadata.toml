@@ -538,3 +538,17 @@ mtime_ms = 1798352355275
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:b4daaf7c-898e-4f14-b630-1fba06ded765/0424fda9-678c-402c-b58d-4dab4edc703d/736799a7-d566-48c6-a846-aafa7df34b68"
 storage_version_token = "1798352365314579"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "xTX8CrqSNURTiyvsjjNqb"
+uri = "file://generated-artifacts/spektrum-2.1.4-40.aab"
+type = "unspecified"
+title = "SPEKTRUM 2.1.4 Play Store AAB"
+description = "Android App Bundle 2.1.4 (version code 40): bölüm içi görseller, sesli kitaplar ve taslağa düşme düzeltmesi. Play Console'a gönderilmedi."
+logical_id = "33008077-e717-432a-8c52-6dd25d3dade6"
+content_hash = "sha256:cae4ce943cb36762465272036b5f7fc3b92af48589f06e627ad87d7326b37574"
+size = 48721651
+mtime_ms = 1798357272314
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:b4daaf7c-898e-4f14-b630-1fba06ded765/33008077-e717-432a-8c52-6dd25d3dade6/8e9b378c-8975-4266-b85a-fb24f676ccb3"
+storage_version_token = "1798357287400425"
+content_type = "application/octet-stream"
