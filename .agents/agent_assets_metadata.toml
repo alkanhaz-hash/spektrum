@@ -524,3 +524,17 @@ mtime_ms = 1798349485140
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:b4daaf7c-898e-4f14-b630-1fba06ded765/84d2bba4-beaa-4e2d-93ae-683b7a34bd39/113c1f25-f1a7-4b5d-b54f-5e964a6022f0"
 storage_version_token = "1798349523920024"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "10wlk4JBc3kGrqrWi6gtO"
+uri = "file://generated-artifacts/spektrum-2.1.3-39.aab"
+type = "unspecified"
+title = "SPEKTRUM 2.1.3 Play Store AAB"
+description = "Android App Bundle sürüm 2.1.3 (version code 39). 1000 karakterlik hikâye özeti sınırı dahil. Play Console'a otomatik gönderilmedi."
+logical_id = "0424fda9-678c-402c-b58d-4dab4edc703d"
+content_hash = "sha256:48c1a84a98aa70b08324bc6898e394b61c771173ab41ecde3618264cbe4cb01d"
+size = 48716652
+mtime_ms = 1798352355275
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:b4daaf7c-898e-4f14-b630-1fba06ded765/0424fda9-678c-402c-b58d-4dab4edc703d/736799a7-d566-48c6-a846-aafa7df34b68"
+storage_version_token = "1798352365314579"
+content_type = "application/octet-stream"
