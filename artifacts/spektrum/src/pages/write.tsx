@@ -18,9 +18,11 @@ import { useToast } from "@/hooks/use-toast";
 import { useLocale } from "@/contexts/LocaleContext";
 import { translateGenre, type Locale } from "@workspace/spektrum-i18n";
 
+const SUMMARY_MAX_LENGTH = 1000;
+
 const schema = z.object({
   title: z.string().min(1, "Başlık zorunlu").max(120),
-  summary: z.string().min(10, "Özet en az 10 karakter olmalı").max(500),
+  summary: z.string().min(10, "Özet en az 10 karakter olmalı").max(SUMMARY_MAX_LENGTH),
   genre: z.string().min(1, "Tür seç"),
   contentLanguage: z.enum(["tr", "en"]),
   tags: z.string().optional(),
@@ -272,7 +274,7 @@ export default function WritePage() {
                     <textarea
                       {...field}
                       rows={4}
-                      maxLength={500}
+                      maxLength={SUMMARY_MAX_LENGTH}
                       placeholder={t("Hikayenden kısa bir özet...")}
                       className="w-full bg-background border border-border rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-1 focus:ring-primary resize-none"
                       data-testid="input-summary"
@@ -280,8 +282,8 @@ export default function WritePage() {
                   </FormControl>
                   <p className="text-xs text-muted-foreground text-right" aria-live="polite">
                     {locale === "tr"
-                      ? `${field.value.length}/500 karakter · ${500 - field.value.length} karakter kaldı`
-                      : `${field.value.length}/500 characters · ${500 - field.value.length} remaining`}
+                      ? `${field.value.length}/${SUMMARY_MAX_LENGTH} karakter · ${SUMMARY_MAX_LENGTH - field.value.length} karakter kaldı`
+                      : `${field.value.length}/${SUMMARY_MAX_LENGTH} characters · ${SUMMARY_MAX_LENGTH - field.value.length} remaining`}
                   </p>
                   <FormMessage />
                 </FormItem>

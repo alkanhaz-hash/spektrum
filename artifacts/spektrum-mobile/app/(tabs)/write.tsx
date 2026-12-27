@@ -26,6 +26,8 @@ import { uploadStoryCover } from "@/lib/storage-service";
 import { useLocale } from "@/contexts/LocaleContext";
 import { translateGenre, type Locale } from "@workspace/spektrum-i18n";
 
+const SUMMARY_MAX_LENGTH = 1000;
+
 const STATUS_LABELS: Record<string, { label: string; color: string }> = {
   published: { label: "Yayında", color: "#22c55e" },
   draft: { label: "Taslak", color: "#f59e0b" },
@@ -330,15 +332,15 @@ export default function WriteScreen() {
               onChangeText={setSummary}
               multiline
               numberOfLines={4}
-              maxLength={500}
+              maxLength={SUMMARY_MAX_LENGTH}
             />
             <Text
               style={[styles.characterCounter, { color: colors.mutedForeground }]}
               accessibilityLiveRegion="polite"
             >
               {locale === "tr"
-                ? `${summary.length}/500 karakter · ${500 - summary.length} karakter kaldı`
-                : `${summary.length}/500 characters · ${500 - summary.length} remaining`}
+                ? `${summary.length}/${SUMMARY_MAX_LENGTH} karakter · ${SUMMARY_MAX_LENGTH - summary.length} karakter kaldı`
+                : `${summary.length}/${SUMMARY_MAX_LENGTH} characters · ${SUMMARY_MAX_LENGTH - summary.length} remaining`}
             </Text>
 
             <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>{t("Tür")}</Text>
