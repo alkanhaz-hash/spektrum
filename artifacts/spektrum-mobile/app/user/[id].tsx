@@ -16,6 +16,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router, useLocalSearchParams } from "expo-router";
 import { Feather } from "@expo/vector-icons";
+import AudioBadge from "@/components/AudioBadge";
 import { useColors } from "@/hooks/useColors";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLocale } from "@/contexts/LocaleContext";
@@ -578,6 +579,7 @@ export default function UserProfileScreen() {
                 onPress={() => router.push({ pathname: "/story/[id]", params: { id: st.id } })}
                 activeOpacity={0.8}
               >
+                <AudioBadge storyId={st.id} size={10} style={{ right: undefined, left: 4, top: 4 }} />
                 {st.coverUrl ? (
                   <Image source={{ uri: st.coverUrl }} style={s.storyThumb} resizeMode="cover" />
                 ) : (
@@ -617,6 +619,7 @@ export default function UserProfileScreen() {
                 onPress={() => router.push({ pathname: "/story/[id]", params: { id: st.id } })}
                 activeOpacity={0.8}
               >
+                <AudioBadge storyId={st.id} size={10} style={{ right: undefined, left: 4, top: 4 }} />
                 {st.coverUrl ? (
                   <Image source={{ uri: st.coverUrl }} style={s.storyThumb} resizeMode="cover" />
                 ) : (

@@ -416,6 +416,7 @@ export async function deleteAccountData(uid: string): Promise<AccountDeletionRes
     );
     progress.storageFiles += storageCounts.reduce((sum, count) => sum + count, 0);
     progress.storageFiles += await deleteR2AudioPrefixIfConfigured(`chapter-audio/${uid}/`);
+    progress.storageFiles += await deleteR2AudioPrefixIfConfigured(`chapter-images/${uid}/`);
 
     const residueChecks = await Promise.all([
       collectMatchingRefs(db, "stories", "authorId", "==", uid),
@@ -455,6 +456,7 @@ export async function deleteAccountData(uid: string): Promise<AccountDeletionRes
     const storageResidues = await Promise.all([
       ...directPrefixes.map(storagePrefixExists),
       r2AudioPrefixExistsIfConfigured(`chapter-audio/${uid}/`),
+      r2AudioPrefixExistsIfConfigured(`chapter-images/${uid}/`),
       ...conversationIds.map((conversationId) =>
         storagePrefixExists(`messages/${conversationId}/${uid}/`),
       ),

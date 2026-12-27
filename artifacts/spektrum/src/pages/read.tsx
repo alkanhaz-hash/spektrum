@@ -1,3 +1,4 @@
+import { chapterBlocks, chapterImageUrl } from "@/lib/chapter-images";
 import { getChapterContent, getMe, unlockChapter } from "@/lib/monetization";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useParams, Link, useLocation } from "wouter";
@@ -245,7 +246,8 @@ export default function ReadPage() {
     setReload(value => value + 1);
   };
 
-  const paragraphs = chapter?.content.split(/\n+/).filter(p => p.trim()) ?? [];
+  const blocks = chapterBlocks(chapter?.content ?? "");
+  const paragraphs = blocks.flatMap(block => block.type === "text" ? [block.text] : []);
 
   // Paragraf anchor'ı: ilk 60 karakter
   const getParagraphAnchor = (para: string) => para.trim().slice(0, 60);
@@ -461,7 +463,11 @@ export default function ReadPage() {
             : t("Okuma ilerleyişi, hesap bilgisi olmadan yazara toplu oturum istatistiği olarak sunulur.")}
         </p>
         <div ref={readingContentRef} className="space-y-1" onClick={() => setShowToc(false)}>
-          {paragraphs.map((para, idx) => {
+          {blocks.map((block, position) => {
+            if (block.type === "image") return (
+              <img key={position} src={chapterImageUrl(block.key)} alt="Bölüm görseli" loading="lazy" className="mx-auto my-3 max-w-full rounded-xl" />
+            );
+            const { text: para, textIndex: idx } = block;
             const anchor = getParagraphAnchor(para);
             return (
               <div key={idx} className="relative group">

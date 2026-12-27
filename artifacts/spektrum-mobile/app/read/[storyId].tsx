@@ -21,6 +21,8 @@ import { useColors } from "@/hooks/useColors";
 import { useReadingAnalytics } from "@/hooks/useReadingAnalytics";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLocale } from "@/contexts/LocaleContext";
+import ChapterImage from "@/components/ChapterImage";
+import { chapterBlocks } from "@/lib/chapter-images";
 import ChapterAudioSection from "@/components/ChapterAudioSection";
 import { Button, Card } from "@/components/MoneyUi";
 import { getChapterContent, getMe, unlockChapter } from "@/lib/monetization";
@@ -274,7 +276,7 @@ export default function ReaderScreen() {
 
   const sid = Array.isArray(storyId) ? storyId[0] : storyId;
   const cid = Array.isArray(chapterId) ? chapterId[0] : chapterId;
-  const paragraphs = (chapter?.content ?? "").split(/\n\n+/).map(p => p.trim()).filter(p => p.length > 0);
+  const blocks = chapterBlocks(chapter?.content ?? "");
   const isReviewPreview = !!chapter && (
     chapter.status !== "published" || !["published", "completed"].includes(story?.status ?? "")
   );
@@ -467,7 +469,7 @@ export default function ReaderScreen() {
       <FlatList
         key={cid}
         {...readingAnalytics}
-        data={paragraphs}
+        data={blocks}
         keyExtractor={(_, i) => i.toString()}
         style={styles.scroll}
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 120 }]}
@@ -492,7 +494,7 @@ export default function ReaderScreen() {
                   : t("Bir paragrafa dokun → satır arası yorum bırak")}
               </Text>
             </View>
-            {paragraphs.length === 0 && (
+            {blocks.length === 0 && (
               <Text style={[styles.emptyContent, { color: colors.mutedForeground }]}>
                 {t("Bölümde içerik bulunmuyor.")}
               </Text>
@@ -500,7 +502,9 @@ export default function ReaderScreen() {
             {!lock && !isReviewPreview && <ChapterAudioSection chapterId={cid} />}
           </>
         }
-        renderItem={({ item: p, index: i }) => {
+        renderItem={({ item: block }) => {
+          if (block.type === "image") return <ChapterImage imageKey={block.key} />;
+          const { text: p, textIndex: i } = block;
           const anchor = p.slice(0, 60);
           const count = commentCountForParagraph(i, anchor);
           return (

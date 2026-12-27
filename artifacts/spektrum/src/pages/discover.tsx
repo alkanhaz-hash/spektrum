@@ -1,5 +1,6 @@
+import AudioBadge, { getAudiobookIds } from "@/components/AudioBadge";
 import { AppLayout } from "@/components/layout/AppLayout";
-import { getDiscoverFeed, getTrendingStories, TrendingStory, Story, GENRES } from "@/lib/firestore-service";
+import { getDiscoverFeed, getStory, getTrendingStories, TrendingStory, Story, GENRES } from "@/lib/firestore-service";
 import { useEffect, useState } from "react";
 import { Link, useSearch, useLocation } from "wouter";
 import { motion } from "framer-motion";
@@ -8,7 +9,7 @@ import {
   Wand2, Heart, Eye, Skull, Rocket, Swords,
   Drama, Brain, ScrollText, Sparkles, Zap,
   Smile, Feather, PenLine, LayoutGrid
-} from "lucide-react";
+, Headphones } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { WeeklyLeaderboard } from "@/components/WeeklyLeaderboard";
@@ -80,7 +81,8 @@ function FirestoreStoryCard({ story, delay = 0 }: { story: Story; delay?: number
       <Link href={`/story/${story.id}`}>
         <div className="group p-4 rounded-xl border border-border hover:border-primary/50 bg-card transition-all cursor-pointer" data-testid={`card-discover-${story.id}`}>
           <div className="flex items-start gap-3">
-            <div className="w-14 h-20 rounded-lg bg-gradient-to-br from-primary/20 to-secondary/20 border border-primary/20 shrink-0 overflow-hidden">
+            <div className="w-14 h-20 rounded-lg bg-gradient-to-br from-primary/20 to-secondary/20 border border-primary/20 shrink-0 overflow-hidden relative">
+              <AudioBadge storyId={story.id} />
               {story.coverUrl && <img src={story.coverUrl} alt={story.title} className="w-full h-full object-cover" />}
             </div>
             <div className="flex-1 min-w-0">
@@ -187,7 +189,20 @@ export default function DiscoverPage() {
 
   useEffect(() => { setContentLanguage(locale); }, [locale]);
 
-  const filtered = selectedGenre ? stories.filter(s => s.genre === selectedGenre) : stories;
+  const [audioOnly, setAudioOnly] = useState(false);
+  const [audioStories, setAudioStories] = useState<Story[] | null>(null);
+  useEffect(() => {
+    if (!audioOnly) return;
+    setAudioStories(null);
+    getAudiobookIds()
+      .then(ids => Promise.all(ids.map(id => getStory(id).catch(() => null))))
+      .then(found => setAudioStories(found.filter((s): s is Story => !!s)))
+      .catch(() => setAudioStories([]));
+  }, [audioOnly]);
+  const filtered = audioOnly
+    ? (audioStories ?? []).filter(s => contentLanguage === "all" || (s.contentLanguage ?? "tr") === contentLanguage)
+    : selectedGenre ? stories.filter(s => s.genre === selectedGenre) : stories;
+  const listLoading = audioOnly ? audioStories === null : storiesLoading;
   const visibleTrending = trending.filter(s => contentLanguage === "all" || (s.contentLanguage ?? "tr") === contentLanguage);
 
   function handleGenreSelect(genre: string | null) {
@@ -224,8 +239,18 @@ export default function DiscoverPage() {
 
         <WeeklyLeaderboard />
 
+        <button
+          type="button"
+          onClick={() => setAudioOnly(value => !value)}
+          aria-pressed={audioOnly}
+          data-testid="filter-audiobooks"
+          className={`w-full flex items-center gap-3 rounded-2xl border p-4 font-semibold transition-colors ${audioOnly ? "border-primary bg-primary/10 text-primary" : "border-border bg-card hover:border-primary/50"}`}
+        >
+          <Headphones className="w-5 h-5 text-primary" /> {t("Sesli Kitaplar")}
+        </button>
+
         {/* Trending stories — tür filtresi seçilmediğinde göster */}
-        {!selectedGenre && (
+        {!selectedGenre && !audioOnly && (
           <div>
             <div className="flex items-center gap-2 mb-1">
               <TrendingUp className="w-5 h-5 text-primary" />
@@ -250,25 +275,25 @@ export default function DiscoverPage() {
         )}
 
         {/* Tür grid'i — kareler */}
-        <GenreGrid selectedGenre={selectedGenre} onSelect={handleGenreSelect} />
+        <GenreGrid selectedGenre={selectedGenre} onSelect={g => { setAudioOnly(false); handleGenreSelect(g); }} />
 
         {/* Filtrelenmiş hikayeler */}
         <div>
           <h2 className="text-xl font-bold font-serif mb-4">
-            {selectedGenre ? `${translateGenre(locale, selectedGenre)} ${t("Hikayeleri")}` : t("Yeni Hikayeler")}
+            {audioOnly ? t("Sesli Kitaplar") : selectedGenre ? `${translateGenre(locale, selectedGenre)} ${t("Hikayeleri")}` : t("Yeni Hikayeler")}
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {storiesLoading
+            {listLoading
               ? Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-36 rounded-xl" />)
               : filtered.map((s, i) => (
                 <FirestoreStoryCard key={s.id} story={s} delay={i * 0.04} />
               ))}
           </div>
-          {!storiesLoading && filtered.length === 0 && (
+          {!listLoading && filtered.length === 0 && (
             <div className="flex flex-col items-center py-12 text-center gap-3">
               <BookOpen className="w-10 h-10 text-muted-foreground/20" />
               <p className="text-sm text-muted-foreground">
-              {selectedGenre ? `"${translateGenre(locale, selectedGenre)}" ${t("türünde henüz hikaye yok.")}` : t("Henüz yayınlanmış hikaye yok.")}
+              {audioOnly ? t("Henüz sesli kitap yok.") : selectedGenre ? `"${translateGenre(locale, selectedGenre)}" ${t("türünde henüz hikaye yok.")}` : t("Henüz yayınlanmış hikaye yok.")}
               </p>
               {selectedGenre && (
                 <button

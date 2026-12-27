@@ -13,6 +13,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { Feather } from "@expo/vector-icons";
+import AudioBadge from "@/components/AudioBadge";
 import { useColors } from "@/hooks/useColors";
 import { searchStories, searchUsers, Story, UserSearchResult, GENRES } from "@/lib/firestore-service";
 
@@ -28,6 +29,7 @@ function StoryRow({ story }: { story: Story }) {
       onPress={() => router.push({ pathname: "/story/[id]", params: { id: story.id } })}
       activeOpacity={0.8}
     >
+      <AudioBadge storyId={story.id} size={11} style={{ right: undefined, left: 6 }} />
       {story.coverUrl ? (
         <Image source={{ uri: story.coverUrl }} style={styles.storyCover} resizeMode="cover" />
       ) : (

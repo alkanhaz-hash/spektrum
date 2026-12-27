@@ -192,14 +192,14 @@ const ALLOWED_MIME_TYPES = new Set([
 ]);
 
 const MAX_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
-const SKIN_RATIO_THRESHOLD = 0.45;       // %45'ten fazla skin-tone → uyarı
+export const SKIN_RATIO_THRESHOLD = 0.45;       // %45'ten fazla skin-tone → uyarı
 
 /**
  * Sempel (max 2500 piksel) üzerinde skin-tone oranı hesaplar.
  * Eşik: Chai ve arkadaşlarının (1999) RGB skin modeli.
  * R>95, G>40, B>20, max-min>15, |R-G|>15, R>G, R>B
  */
-function skinRatio(data: Uint8Array, width: number, height: number): number {
+export function skinRatio(data: Uint8Array, width: number, height: number): number {
   const total = width * height;
   const step = Math.max(1, Math.floor(total / 2500));
   let skinCount = 0;

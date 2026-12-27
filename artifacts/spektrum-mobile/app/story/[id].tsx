@@ -22,6 +22,8 @@ import { router, useLocalSearchParams } from "expo-router";
 import { Feather } from "@expo/vector-icons";
 import ViewShot from "react-native-view-shot";
 import * as Sharing from "expo-sharing";
+import { stripImageMarkers } from "@/lib/chapter-images";
+import AudioBadge from "@/components/AudioBadge";
 import { useColors } from "@/hooks/useColors";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLocale } from "@/contexts/LocaleContext";
@@ -238,7 +240,7 @@ export default function StoryDetailScreen() {
       (chapter) => chapter.status === "published" && chapter.content?.trim(),
     );
     const source = firstPublishedChapter?.content ?? "";
-    const plainText = source
+    const plainText = stripImageMarkers(source)
       .replace(/<br\s*\/?>/gi, "\n")
       .replace(/<\/(?:p|div|li)>/gi, "\n")
       .replace(/<[^>]*>/g, " ")
@@ -325,6 +327,7 @@ export default function StoryDetailScreen() {
           ) : (
             <LinearGradient colors={["#1e0a3c", "#0a1428"]} style={StyleSheet.absoluteFill} />
           )}
+          <AudioBadge storyId={story.id} size={18} style={{ top: undefined, bottom: 24, right: 20 }} />
           <LinearGradient
             colors={["rgba(0,0,0,0.3)", "transparent", colors.background]}
             locations={[0, 0.4, 1]}

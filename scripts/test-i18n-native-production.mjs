@@ -46,6 +46,7 @@ function productionModule(source, filename, locale = "tr") {
     "@/lib/genre-images": { getGenreImage: () => null },
     "@/components/BoostedStories": { __esModule: true, default: "BoostedStories" },
     "@/components/MobileStatusBar": { __esModule: true, default: "MobileStatusBar" },
+    "@/components/AudioBadge": { __esModule: true, default: "AudioBadge" },
     "@workspace/spektrum-i18n": { translateGenre: (_locale, genre) => genre },
   };
   const result = { exports: {} };

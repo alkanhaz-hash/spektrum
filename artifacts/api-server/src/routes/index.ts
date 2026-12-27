@@ -12,6 +12,7 @@ import chapterAudioRouter from "./chapter-audio";
 import profileMediaRouter from "./profile-media";
 import chapterPublishRouter from "./chapter-publish";
 import monetizationRouter from "./monetization";
+import chapterMediaRouter from "./chapter-media";
 
 const router: IRouter = Router();
 router.use(pushRouter);
@@ -28,5 +29,6 @@ router.use(chapterAudioRouter);
 router.use(profileMediaRouter);
 router.use(chapterPublishRouter);
 router.use(monetizationRouter);
+router.use(chapterMediaRouter);
 
 export default router;

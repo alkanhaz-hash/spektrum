@@ -1,3 +1,4 @@
+import AudioBadge from "@/components/AudioBadge";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Link, useSearch, useLocation } from "wouter";
 import { useEffect, useState } from "react";
@@ -118,6 +119,7 @@ export default function SearchPage() {
                   <Link href={`/story/${story.id}`}>
                     <Card className="h-full overflow-hidden hover:border-primary/50 transition-all group cursor-pointer border-border/50">
                       <div className="aspect-[3/4] bg-muted relative overflow-hidden">
+                        <AudioBadge storyId={story.id} />
                         {story.coverUrl ? (
                           <img src={story.coverUrl} alt={story.title} className="object-cover w-full h-full group-hover:scale-105 transition-transform duration-500" />
                         ) : (

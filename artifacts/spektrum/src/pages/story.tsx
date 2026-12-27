@@ -1,3 +1,4 @@
+import AudioBadge from "@/components/AudioBadge";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useParams, Link, useLocation } from "wouter";
 import { useEffect, useRef, useState } from "react";
@@ -237,7 +238,8 @@ export default function StoryPage() {
       <div className="container mx-auto px-4 py-10 max-w-4xl">
         {/* Cover + info */}
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col md:flex-row gap-8 mb-10">
-          <div className="w-full md:w-48 h-64 md:h-72 rounded-2xl bg-gradient-to-br from-primary/20 to-secondary/20 border border-primary/20 overflow-hidden shrink-0">
+          <div className="relative w-full md:w-48 h-64 md:h-72 rounded-2xl bg-gradient-to-br from-primary/20 to-secondary/20 border border-primary/20 overflow-hidden shrink-0">
+            <AudioBadge storyId={story.id} />
             {story.coverUrl && <img src={story.coverUrl} alt={story.title} className="w-full h-full object-cover" />}
           </div>
           <div className="flex-1">

@@ -12,7 +12,10 @@ import {
   Platform,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useLocalSearchParams, router } from "expo-router";
+import { useLocalSearchParams, router, useNavigation } from "expo-router";
+import * as ImagePicker from "expo-image-picker";
+import ChapterImage from "@/components/ChapterImage";
+import { imageKeys, insertImage, removeImage, stripImageMarkers, uploadChapterImage } from "@/lib/chapter-images";
 import { Feather } from "@expo/vector-icons";
 import { useColors } from "@/hooks/useColors";
 import { useAuth } from "@/contexts/AuthContext";
@@ -51,7 +54,13 @@ export default function ChapterEditorScreen() {
   const [prices, setPrices] = useState<number[]>([]);
   const [minPaidWords, setMinPaidWords] = useState(100);
   const [loadError, setLoadError] = useState(false);
-  const livePaidRef = useRef(false);
+  // A published or in-review chapter is changed only by "Yayınla"; a background
+  // draft write would silently take it away from readers.
+  const liveRef = useRef(false);
+  const [isLive, setIsLive] = useState(false);
+  const cursorRef = useRef<number | null>(null);
+  const [addingImage, setAddingImage] = useState(false);
+  const navigation = useNavigation();
 
   useEffect(() => {
     Promise.all([getMe(), getMoneyConfig()]).then(([me, config]) => {
@@ -66,7 +75,7 @@ export default function ChapterEditorScreen() {
   const savedTextRef = useRef({ title: "", content: "" });
   const [autoSaveLabel, setAutoSaveLabel] = useState<"saved" | "saving" | null>(null);
 
-  const wordCount = content.trim().split(/\s+/).filter(Boolean).length;
+  const wordCount = stripImageMarkers(content).trim().split(/\s+/).filter(Boolean).length;
 
   const load = useCallback(async () => {
     try {
@@ -89,9 +98,10 @@ export default function ChapterEditorScreen() {
         if (full.content) ch = { ...ch, content: full.content };
         else if (full.paid) throw new Error("locked");
         setPrice(full.price ?? ch.price ?? 0);
-        livePaidRef.current = ch.status === "published";
       }
       if (ch) {
+        liveRef.current = ch.status === "published" || ch.status === "pending_review";
+        setIsLive(liveRef.current);
         savedTextRef.current = { title: ch.title, content: ch.content };
         setTitle(ch.title);
         setContent(ch.content);
@@ -104,7 +114,7 @@ export default function ChapterEditorScreen() {
   useEffect(() => { load(); }, [load]);
 
   useEffect(() => {
-    if (loadError || livePaidRef.current || !title || !content || !chapterId || (title === savedTextRef.current.title && content === savedTextRef.current.content)) return;
+    if (loadError || liveRef.current || !title || !content || !chapterId || (title === savedTextRef.current.title && content === savedTextRef.current.content)) return;
     if (autoSaveTimer.current) { clearTimeout(autoSaveTimer.current); autoSaveTimer.current = null; }
     autoSaveTimer.current = setTimeout(async () => {
       if (publishedRef.current) return;
@@ -131,7 +141,44 @@ export default function ChapterEditorScreen() {
     return () => { if (autoSaveTimer.current) { clearTimeout(autoSaveTimer.current); autoSaveTimer.current = null; } };
   }, [title, content, chapterId, price, loadError]);
 
+  useEffect(() => navigation.addListener("beforeRemove", (event: any) => {
+    if (!liveRef.current || publishedRef.current
+      || (title === savedTextRef.current.title && content === savedTextRef.current.content)) return;
+    event.preventDefault();
+    Alert.alert("Kaydedilmemiş değişiklikler", "Yayınla'ya basmadan çıkarsan değişiklikler kaybolur.", [
+      { text: "Düzenlemeye dön", style: "cancel" },
+      { text: "Çık", style: "destructive", onPress: () => navigation.dispatch(event.data.action) },
+    ]);
+  }), [navigation, title, content]);
+
+  const addImage = async () => {
+    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: "images", quality: 0.85 });
+    const asset = result.canceled ? null : result.assets[0];
+    if (!asset) return;
+    const position = cursorRef.current;
+    setAddingImage(true);
+    try {
+      const marker = await uploadChapterImage(asset.uri, asset.width, asset.height);
+      setContent(current => insertImage(current, marker, position ?? current.length));
+    } catch (error) {
+      Alert.alert("Görsel eklenemedi", error instanceof Error ? error.message : "Tekrar dene.");
+    } finally {
+      setAddingImage(false);
+    }
+  };
+
   const saveDraft = async () => {
+    if (liveRef.current) {
+      Alert.alert("Yayından kaldırılsın mı?", "Taslak olarak kaydedersen okurlar bu bölümü göremez.", [
+        { text: "Vazgeç", style: "cancel" },
+        { text: "Taslağa al", style: "destructive", onPress: () => { liveRef.current = false; setIsLive(false); void writeDraft(); } },
+      ]);
+      return;
+    }
+    await writeDraft();
+  };
+
+  const writeDraft = async () => {
     if (!title.trim() || !content.trim()) {
       Alert.alert("Eksik Alan", "Taslak kaydetmek için başlık ve içerik doldurulmalı.");
       return;
@@ -169,7 +216,7 @@ export default function ChapterEditorScreen() {
 
   const publishChapter = async () => {
     if (!title.trim()) { Alert.alert("Başlık gerekli"); return; }
-    if (content.trim().length < 50) { Alert.alert("İçerik çok kısa", "En az 50 karakter yazmalısın."); return; }
+    if (stripImageMarkers(content).trim().length < 50) { Alert.alert("İçerik çok kısa", "En az 50 karakter yazmalısın."); return; }
     if (price > 0 && wordCount < minPaidWords) { Alert.alert("Ücretli bölüm çok kısa", `Ücretli bölüm en az ${minPaidWords} kelime olmalı.`); return; }
     if (!user || !profile) return;
 
@@ -303,9 +350,32 @@ export default function ChapterEditorScreen() {
             placeholderTextColor={colors.mutedForeground}
             value={content}
             onChangeText={setContent}
+            onSelectionChange={event => { cursorRef.current = event.nativeEvent.selection.start; }}
             multiline
             textAlignVertical="top"
           />
+          <TouchableOpacity
+            onPress={addImage}
+            disabled={addingImage || saving}
+            accessibilityRole="button"
+            style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.primary }}
+          >
+            {addingImage ? <ActivityIndicator size="small" color={colors.primary} /> : <Feather name="image" size={16} color={colors.primary} />}
+            <Text style={{ color: colors.primary, fontFamily: "Inter_600SemiBold" }}>İmlecin olduğu yere görsel ekle</Text>
+          </TouchableOpacity>
+          {imageKeys(content).map((key, index) => (
+            <View key={`${key}-${index}`} style={{ gap: 4, marginTop: 8 }}>
+              <ChapterImage imageKey={key} />
+              <TouchableOpacity onPress={() => setContent(current => removeImage(current, key))} accessibilityRole="button">
+                <Text style={{ color: "#ef4444", fontSize: 13 }}>{index + 1}. görseli kaldır</Text>
+              </TouchableOpacity>
+            </View>
+          ))}
+          {isLive && (
+            <Text style={[styles.priceInfoText, { color: colors.mutedForeground }]}>
+              Bu bölüm yayında veya incelemede. Değişiklikler yalnızca "Yayınla" ile kaydedilir.
+            </Text>
+          )}
 
           {moderationStatus !== "idle" && (
             <View style={[

@@ -20,6 +20,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { Feather } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
+import AudioBadge from "@/components/AudioBadge";
 import { useColors } from "@/hooks/useColors";
 import { useAuth } from "@/contexts/AuthContext";
 import { logoutUser, updateUserProfile, deleteAccount, UserProfile } from "@/lib/auth-service";
@@ -831,6 +832,7 @@ export default function ProfileScreen() {
                 onPress={() => router.push({ pathname: "/story/[id]", params: { id: st.id } })}
                 activeOpacity={0.8}
               >
+                <AudioBadge storyId={st.id} size={10} style={{ right: undefined, left: 4, top: 4 }} />
                 {st.coverUrl ? (
                   <Image source={{ uri: st.coverUrl }} style={s.storyThumb} resizeMode="cover" />
                 ) : (
@@ -868,6 +870,7 @@ export default function ProfileScreen() {
                 onPress={() => router.push({ pathname: "/story/[id]", params: { id: st.id } })}
                 activeOpacity={0.8}
               >
+                <AudioBadge storyId={st.id} size={10} style={{ right: undefined, left: 4, top: 4 }} />
                 {st.coverUrl ? (
                   <Image source={{ uri: st.coverUrl }} style={s.storyThumb} resizeMode="cover" />
                 ) : (

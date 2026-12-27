@@ -16,9 +16,11 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { Feather } from "@expo/vector-icons";
+import { getAudiobookIds } from "@/lib/audiobooks";
+import AudioBadge from "@/components/AudioBadge";
 import { useColors } from "@/hooks/useColors";
 import { WeeklyLeaderboard } from "@/components/WeeklyLeaderboard";
-import { getPublishedStories, searchStories, GENRES, Story } from "@/lib/firestore-service";
+import { getPublishedStories, searchStories, getStory, GENRES, Story } from "@/lib/firestore-service";
 import { useLocale } from "@/contexts/LocaleContext";
 import { translateGenre } from "@workspace/spektrum-i18n";
 
@@ -55,6 +57,7 @@ function StoryGridCard({ story }: { story: Story }) {
       accessibilityLabel={`${story.title}, ${translateGenre(locale, story.genre)}, ${story.authorName}`}
       accessibilityHint={locale === "en" ? "Open story details" : "Hikâye ayrıntılarını aç"}
     >
+      <AudioBadge storyId={story.id} />
       {story.coverUrl ? (
         <View>
           <Image source={{ uri: story.coverUrl }} style={styles.gridCover} resizeMode="cover" />
@@ -111,6 +114,19 @@ export default function DiscoverScreen() {
   const [searched, setSearched] = useState(false);
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const [audioOnly, setAudioOnly] = useState(false);
+  const [audioStories, setAudioStories] = useState<Story[] | null>(null);
+  const [audioError, setAudioError] = useState(false);
+  const loadAudiobooks = useCallback(async () => {
+    setAudioError(false);
+    try {
+      const ids = await getAudiobookIds();
+      const found = await Promise.all(ids.map(id => getStory(id).catch(() => null)));
+      setAudioStories(found.filter((story): story is Story => !!story));
+    } catch { setAudioError(true); }
+  }, []);
+  const visibleAudio = (audioStories ?? []).filter(story => contentLanguage === "all" || (story.contentLanguage ?? "tr") === contentLanguage);
+
   const loadByGenre = useCallback(async (g: string | null) => {
     setLoading(true);
     setSearched(true);
@@ -147,6 +163,7 @@ export default function DiscoverScreen() {
   };
 
   const handleSearch = (text: string) => {
+    setAudioOnly(false);
     setQuery(text);
     if (searchTimer.current) clearTimeout(searchTimer.current);
     if (!text.trim()) {
@@ -173,6 +190,7 @@ export default function DiscoverScreen() {
   };
 
   const handleGenre = (g: string | null) => {
+    setAudioOnly(false);
     setQuery("");
     if (searchTimer.current) clearTimeout(searchTimer.current);
     if (g === null || genre === g) {
@@ -289,6 +307,31 @@ export default function DiscoverScreen() {
 
       <WeeklyLeaderboard />
 
+      <TouchableOpacity
+        onPress={() => { setAudioOnly(value => !value); void loadAudiobooks(); }}
+        accessibilityRole="button"
+        accessibilityState={{ selected: audioOnly }}
+        testID="filter-audiobooks"
+        style={{ flexDirection: "row", alignItems: "center", gap: 10, marginHorizontal: 16, marginBottom: 16, padding: 16, borderRadius: 14, borderWidth: 1, borderColor: audioOnly ? colors.primary : colors.border, backgroundColor: audioOnly ? colors.primary + "22" : colors.card }}
+      >
+        <Feather name="headphones" size={22} color={colors.primary} />
+        <Text style={{ flex: 1, color: colors.foreground, fontSize: 15, fontFamily: "Inter_700Bold" }}>{t("Sesli Kitaplar")}</Text>
+        <Feather name={audioOnly ? "x" : "chevron-right"} size={18} color={colors.mutedForeground} />
+      </TouchableOpacity>
+      {audioOnly && (
+        <View style={[styles.grid, { marginBottom: 16 }]}>
+          {audioError ? (
+            <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>{t("Sesli kitaplar yüklenemedi.")}</Text>
+          ) : audioStories === null ? (
+            <ActivityIndicator color={colors.primary} />
+          ) : visibleAudio.length === 0 ? (
+            <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>{t("Henüz sesli kitap yok.")}</Text>
+          ) : (
+            <View style={styles.storiesGrid}>{visibleAudio.map(item => <StoryGridCard key={item.id} story={item} />)}</View>
+          )}
+        </View>
+      )}
+
       {/* Tür grid'i — kareler */}
       <View style={styles.genreSection}>
         <Text style={[styles.genreSectionTitle, { color: colors.foreground }]}>{t("Türlere Göz At")}</Text>
@@ -335,7 +378,7 @@ export default function DiscoverScreen() {
       </View>
 
       {/* Sonuçlar */}
-      {loading ? (
+      {audioOnly ? null : loading ? (
         <View style={styles.center}>
           <ActivityIndicator color={colors.primary} size="large" />
         </View>

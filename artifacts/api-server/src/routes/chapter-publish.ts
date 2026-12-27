@@ -6,6 +6,7 @@ import { moderateTextContent } from "./moderation";
 import { dispatchPushEvent } from "../lib/push-events";
 import { CHAPTER_PRICES, MIN_PAID_WORDS } from "../lib/monetization-config";
 import { teaserOf } from "../lib/monetization";
+import { stripImageMarkers } from "../lib/chapter-images";
 
 export function createChapterPublishRouter(services = { auth: adminAuth, db: adminDb }) {
   const router = Router();
@@ -22,10 +23,10 @@ export function createChapterPublishRouter(services = { auth: adminAuth, db: adm
       const { storyId, chapterId, title, content, order, isPaid, price } = req.body ?? {};
       if (!validAudioId(storyId) || (chapterId != null && !validAudioId(chapterId))
         || typeof title !== "string" || !title.trim() || title.length > 200
-        || typeof content !== "string" || content.trim().length < 50 || content.length > 500_000) {
+        || typeof content !== "string" || stripImageMarkers(content).trim().length < 50 || content.length > 500_000) {
         res.status(400).json({ error: "Geçerli bir başlık ve en az 50 karakterlik bölüm metni gerekli." }); return;
       }
-      const wordCount = content.trim().split(/\s+/).length;
+      const wordCount = stripImageMarkers(content).trim().split(/\s+/).length;
       if (isPaid === true && (!CHAPTER_PRICES.includes(price) || wordCount < MIN_PAID_WORDS)) {
         res.status(400).json({ error: `Ücretli bölüm en az ${MIN_PAID_WORDS} kelime olmalı ve listedeki fiyatlardan biri seçilmeli.` }); return;
       }
@@ -47,7 +48,7 @@ export function createChapterPublishRouter(services = { auth: adminAuth, db: adm
         if (paidSnap.exists && typeof isPaid !== "boolean") return { denied: false as const, blocked: "Bu ücretli bölümü düzenlemek için uygulamayı güncelle." };
         if (isPaid === true && authorSnap.data()?.status !== "approved") return { denied: false as const, blocked: "Ücretli bölüm için yazarlık onayı gerekli." };
         // The server, never the client, decides publication status.
-        const moderation = moderateTextContent(content, story.contentLanguage ?? "tr");
+        const moderation = moderateTextContent(stripImageMarkers(content), story.contentLanguage ?? "tr");
         if (moderation.action === "rejected") return { denied: false as const, ...moderation };
         const status = moderation.action === "approved" ? "published" : "pending_review";
         if (isPaid === true) tx.set(paidRef, { storyId, authorUid: uid, content, price });

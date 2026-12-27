@@ -15,6 +15,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { Feather } from "@expo/vector-icons";
+import AudioBadge from "@/components/AudioBadge";
 import { useColors } from "@/hooks/useColors";
 import { useAuth } from "@/contexts/AuthContext";
 import { getTrendingStories, getPublishedStories, GENRES, Story } from "@/lib/firestore-service";
@@ -139,6 +140,7 @@ function NewCard({ story }: { story: Story }) {
       accessibilityLabel={`${story.title}, ${story.authorName}`}
       accessibilityHint={t("Hikâyeyi aç")}
     >
+      <AudioBadge storyId={story.id} size={11} style={{ right: undefined, left: 6 }} />
       {story.coverUrl ? (
         <Image source={{ uri: story.coverUrl }} style={styles.newCover} resizeMode="cover" />
       ) : (

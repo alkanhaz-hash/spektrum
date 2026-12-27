@@ -1,3 +1,4 @@
+import { chapterImageUrl, imageKeys, insertImage, removeImage, stripImageMarkers, uploadChapterImage } from "@/lib/chapter-images";
 import { getChapterContent, getMe, getMoneyConfig } from "@/lib/monetization";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useParams, useLocation } from "wouter";
@@ -8,7 +9,7 @@ import { z } from "zod";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ChevronLeft, AlertTriangle, CheckCircle, Clock,
-  Mic, MicOff, Info, ShieldOff
+  Mic, MicOff, Info, ShieldOff, ImagePlus
 } from "lucide-react";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
@@ -215,7 +216,11 @@ export default function ChapterEditorPage() {
   const [prices, setPrices] = useState<number[]>([]);
   const [minPaidWords, setMinPaidWords] = useState(100);
   const [loadError, setLoadError] = useState(false);
-  const livePaidRef = useRef(false);
+  // A published or in-review chapter is changed only by "Yayınla".
+  const liveRef = useRef(false);
+  const [isLive, setIsLive] = useState(false);
+  const textRef = useRef<HTMLTextAreaElement | null>(null);
+  const [addingImage, setAddingImage] = useState(false);
 
   useEffect(() => {
     Promise.all([getMe(), getMoneyConfig()]).then(([me, config]) => {
@@ -245,9 +250,8 @@ export default function ChapterEditorPage() {
           if (full.content) ch = { ...ch, content: full.content };
           else if (full.paid) throw new Error("locked");
           setPrice(full.price ?? ch.price ?? 0);
-          livePaidRef.current = ch.status === "published";
         }
-        if (ch) { setChapter(ch); form.reset({ title: ch.title, content: ch.content }); }
+        if (ch) { liveRef.current = ch.status === "published" || ch.status === "pending_review"; setIsLive(liveRef.current); setChapter(ch); form.reset({ title: ch.title, content: ch.content }); }
         setLoading(false);
       })
       .catch(() => { setLoadError(true); setLoading(false); });
@@ -256,7 +260,7 @@ export default function ChapterEditorPage() {
   const contentVal = form.watch("content");
   const titleVal = form.watch("title");
   const hasTextChanges = form.formState.isDirty;
-  const wordCount = useMemo(() => contentVal.split(/\s+/).filter(Boolean).length, [contentVal]);
+  const wordCount = useMemo(() => stripImageMarkers(contentVal).split(/\s+/).filter(Boolean).length, [contentVal]);
 
   const [autoSaveLabel, setAutoSaveLabel] = useState<"saved" | "saving" | null>(null);
   const autoSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -265,7 +269,7 @@ export default function ChapterEditorPage() {
   const publishedRef = useRef(false);
 
   useEffect(() => {
-    if (loadError || livePaidRef.current || !hasTextChanges || !titleVal || !contentVal || chapterId === "new") return;
+    if (loadError || liveRef.current || !hasTextChanges || !titleVal || !contentVal || chapterId === "new") return;
     if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
     autoSaveTimer.current = setTimeout(async () => {
       if (publishedRef.current) return; // Yayınlandıysa auto-save çalışmasın
@@ -285,8 +289,35 @@ export default function ChapterEditorPage() {
     return () => { if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current); };
   }, [contentVal, titleVal, chapterId, hasTextChanges, price, loadError]);
 
+  useEffect(() => {
+    if (!isLive || !hasTextChanges) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [isLive, hasTextChanges]);
+
+  const addImage = async (file: File | undefined) => {
+    if (!file) return;
+    const position = textRef.current?.selectionStart;
+    setAddingImage(true);
+    try {
+      const marker = await uploadChapterImage(file);
+      const current = form.getValues("content");
+      form.setValue("content", insertImage(current, marker, position ?? current.length), { shouldDirty: true });
+    } catch (error) {
+      toast({ title: "Görsel eklenemedi", description: error instanceof Error ? error.message : "Tekrar dene.", variant: "destructive" });
+    } finally {
+      setAddingImage(false);
+    }
+  };
+
   const saveDraft = async () => {
     const data = form.getValues();
+    if (liveRef.current) {
+      if (!window.confirm("Taslak olarak kaydedersen okurlar bu bölümü göremez. Yayından kaldırılsın mı?")) return;
+      liveRef.current = false;
+      setIsLive(false);
+    }
     if (!data.title || !data.content) {
       toast({ title: "Eksik alan", description: "Taslak kaydedebilmek için başlık ve içerik doldurulmalı." });
       return;
@@ -453,6 +484,7 @@ export default function ChapterEditorPage() {
                   <FormControl>
                     <textarea
                       {...field}
+                      ref={element => { field.ref(element); textRef.current = element; }}
                       rows={22}
                       placeholder="Hikayeni buraya yaz... Sesli yazmak için mikrofon butonuna bas."
                       className="w-full bg-background border border-border rounded-xl px-5 py-4 text-base leading-relaxed focus:outline-none focus:ring-1 focus:ring-primary resize-none font-serif"
@@ -460,6 +492,18 @@ export default function ChapterEditorPage() {
                     />
                   </FormControl>
                   <FormMessage />
+                  <label className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-primary text-primary text-sm cursor-pointer">
+                    <ImagePlus className="w-4 h-4" /> {addingImage ? "Yükleniyor..." : "İmlecin olduğu yere görsel ekle"}
+                    <input type="file" accept="image/*" className="sr-only" disabled={addingImage || saving}
+                      onChange={e => { void addImage(e.target.files?.[0]); e.target.value = ""; }} />
+                  </label>
+                  {imageKeys(field.value).map((key, index) => (
+                    <div key={`${key}-${index}`} className="space-y-1">
+                      <img src={chapterImageUrl(key)} alt={`${index + 1}. görsel`} className="max-h-60 rounded-xl" />
+                      <button type="button" className="text-sm text-red-400" onClick={() => field.onChange(removeImage(field.value, key))}>{index + 1}. görseli kaldır</button>
+                    </div>
+                  ))}
+                  {isLive && <p className="text-xs text-muted-foreground">Bu bölüm yayında veya incelemede. Değişiklikler yalnızca "Yayınla" ile kaydedilir.</p>}
                 </FormItem>
               )} />
 
