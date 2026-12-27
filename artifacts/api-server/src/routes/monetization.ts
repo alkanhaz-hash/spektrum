@@ -238,8 +238,8 @@ export function createMonetizationRouter(services: {
     let credited = 0;
     for (const [productId, purchases] of Object.entries<any[]>(data.subscriber?.non_subscriptions ?? {})) {
       for (const purchase of purchases) {
+        if (purchase.store !== "play_store") continue;
         if (purchase.is_sandbox && process.env.REVENUECAT_ALLOW_SANDBOX !== "true") continue;
-        if (purchase.store !== "play_store" && process.env.REVENUECAT_ALLOW_SANDBOX !== "true") continue;
         credited += await creditPurchase(services.db(), uid, productId, String(purchase.store_transaction_id ?? purchase.id ?? ""));
       }
     }

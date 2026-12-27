@@ -16,6 +16,7 @@ before(async () => {
   const fakeStore = async () => new Response(JSON.stringify({ subscriber: { non_subscriptions: {
     spektrum_jeton_starter: [{ id: "a", store: "play_store", is_sandbox: false, store_transaction_id: "GPA.1" }],
     spektrum_jeton_mega: [{ id: "b", store: "play_store", is_sandbox: true, store_transaction_id: "GPA.SANDBOX" }],
+    spektrum_jeton_super: [{ id: "c", store: "app_store", is_sandbox: true, store_transaction_id: "APP.1" }],
   } } }));
   app.use("/api", createMonetizationRouter({ ...services, fetch: fakeStore as typeof fetch }));
   app.use("/api", createChapterPublishRouter(services));
@@ -112,11 +113,35 @@ test("apply, approve, sell, unlock, boost and cash out", async () => {
 });
 
 test("purchases are credited once, from the store record only", async () => {
-  process.env.REVENUECAT_ANDROID_PUBLIC_KEY = "goog_test";
-  assert.equal((await call("unverified", "/monetization/purchases/sync", {})).status, 503);
-  process.env.REVENUECAT_SECRET_KEY = "sk_test";
-  assert.equal((await call("unverified", "/monetization/purchases/sync", { credited: 9999 })).data.credited, 300);
-  assert.equal((await call("unverified", "/monetization/purchases/sync", {})).data.credited, 0);
+  const original = {
+    publicKey: process.env.REVENUECAT_ANDROID_PUBLIC_KEY,
+    secretKey: process.env.REVENUECAT_SECRET_KEY,
+    allowSandbox: process.env.REVENUECAT_ALLOW_SANDBOX,
+  };
+  try {
+    process.env.REVENUECAT_ANDROID_PUBLIC_KEY = "goog_test";
+    delete process.env.REVENUECAT_SECRET_KEY;
+    delete process.env.REVENUECAT_ALLOW_SANDBOX;
+    assert.equal((await call("unverified", "/monetization/purchases/sync", {})).status, 503);
+    process.env.REVENUECAT_SECRET_KEY = "sk_test";
+    assert.equal((await call("unverified", "/monetization/purchases/sync", { credited: 9999 })).data.credited, 300);
+    assert.equal((await call("unverified", "/monetization/purchases/sync", {})).data.credited, 0);
+
+    process.env.REVENUECAT_ALLOW_SANDBOX = "true";
+    assert.equal((await call("unverified", "/monetization/purchases/sync", {})).data.credited, 2500,
+      "development can credit Play sandbox purchases");
+    assert.equal((await call("unverified", "/monetization/purchases/sync", {})).data.credited, 0,
+      "repeated sandbox syncs are idempotent");
+    assert.equal((await f.db.doc(`wallets/${f.accounts.unverified.uid}`).get()).data().purchased, 2800,
+      "non-Play purchases are never credited");
+  } finally {
+    if (original.publicKey === undefined) delete process.env.REVENUECAT_ANDROID_PUBLIC_KEY;
+    else process.env.REVENUECAT_ANDROID_PUBLIC_KEY = original.publicKey;
+    if (original.secretKey === undefined) delete process.env.REVENUECAT_SECRET_KEY;
+    else process.env.REVENUECAT_SECRET_KEY = original.secretKey;
+    if (original.allowSandbox === undefined) delete process.env.REVENUECAT_ALLOW_SANDBOX;
+    else process.env.REVENUECAT_ALLOW_SANDBOX = original.allowSandbox;
+  }
 });
 
 test("publishing as free again removes the lock", async () => {

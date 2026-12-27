@@ -88,6 +88,7 @@ build = ["bash", "-c", "pnpm --filter @workspace/spektrum build && pnpm --filter
 [userenv]
 
 [userenv.development]
+REVENUECAT_ALLOW_SANDBOX = "true"
 
 [userenv.shared]
 VITE_FIREBASE_API_KEY = "AIzaSyC4Do0gnzDX2fKnePcwjNu5DjWRw0_icDM"
