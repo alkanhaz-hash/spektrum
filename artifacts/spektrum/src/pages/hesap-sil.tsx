@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { motion } from "framer-motion";
-import { Trash2, AlertTriangle, ShieldAlert } from "lucide-react";
+import { Trash2, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -42,10 +42,53 @@ export default function HesapSilPage() {
   if (!user) {
     return (
       <AppLayout>
-        <div className="container mx-auto max-w-lg px-4 py-20 text-center">
-          <ShieldAlert className="w-12 h-12 mx-auto mb-4 text-muted-foreground" />
-          <p className="text-muted-foreground">Hesabını silmek için önce giriş yapman gerekiyor.</p>
-          <Button className="mt-6" onClick={() => setLocation("/auth")}>Giriş Yap</Button>
+        <div className="container mx-auto max-w-2xl px-4 py-12">
+          <div className="mb-8">
+            <div className="flex items-center gap-3 mb-4">
+              <Trash2 className="w-7 h-7 text-destructive" />
+              <h1 className="text-3xl font-bold font-serif">SPEKTRUM Hesap Silme Talebi</h1>
+            </div>
+            <p className="text-muted-foreground leading-relaxed">
+              Bu sayfa, SPEKTRUM uygulamasında oluşturulan hesabın ve ilişkili verilerin silinmesini istemek içindir.
+            </p>
+          </div>
+
+          <div className="space-y-6">
+            <section className="rounded-xl border border-border bg-card p-5">
+              <h2 className="font-semibold text-lg mb-2">Hesabına giriş yapabiliyorsan</h2>
+              <p className="text-sm text-muted-foreground leading-relaxed">
+                SPEKTRUM web sitesinde oturum aç, Hesap Ayarları bölümüne git ve “Hesabı Kalıcı Olarak Sil” seçeneğini kullan.
+                Hesabını silmeden önce işlem için son onay istenir.
+              </p>
+              <Button className="mt-4" onClick={() => setLocation("/auth")}>SPEKTRUM’a Giriş Yap</Button>
+            </section>
+
+            <section className="rounded-xl border border-border bg-card p-5">
+              <h2 className="font-semibold text-lg mb-2">Hesabına giriş yapamıyorsan</h2>
+              <p className="text-sm text-muted-foreground leading-relaxed">
+                Uygulamaya giriş yapmadan silme talebi göndermek için, hesabında kayıtlı e-posta adresinden destek ekibine yaz.
+                E-postaya kullanıcı adını veya hesabında kayıtlı e-posta adresini ekle. Şifreni gönderme; hesap sahipliği
+                doğrulaması gerekebilir.
+              </p>
+              <a
+                className="mt-4 inline-flex min-h-11 items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90"
+                href={`mailto:destek@spektrum.com.tr?subject=${encodeURIComponent("SPEKTRUM hesap silme talebi")}&body=${encodeURIComponent("Merhaba,\n\nSPEKTRUM hesabımın ve ilişkili verilerimin silinmesini talep ediyorum.\n\nKullanıcı adım veya hesabımda kayıtlı e-posta adresi:\n")}`}
+              >
+                E-posta ile silme talebi gönder
+              </a>
+              <p className="mt-3 text-xs text-muted-foreground">
+                Talep, hesap sahipliği doğrulandıktan sonra değerlendirilir.
+              </p>
+            </section>
+
+            <section className="rounded-xl border border-border bg-card p-5">
+              <h2 className="font-semibold text-lg mb-2">Silinecek veriler</h2>
+              <p className="text-sm text-muted-foreground leading-relaxed">
+                Hesap silindiğinde profil bilgileri, yayımladığın hikâyeler ve bölümler, yorumların, mesajlaşma geçmişin
+                ve jeton bakiyen silinir.
+              </p>
+            </section>
+          </div>
         </div>
       </AppLayout>
     );
@@ -59,7 +102,7 @@ export default function HesapSilPage() {
             <div className="w-10 h-10 rounded-xl bg-destructive/10 border border-destructive/20 flex items-center justify-center">
               <Trash2 className="w-5 h-5 text-destructive" />
             </div>
-            <h1 className="text-2xl font-bold font-serif">Hesabı Sil</h1>
+            <h1 className="text-2xl font-bold font-serif">SPEKTRUM Hesabını Sil</h1>
           </div>
 
           <div className="bg-destructive/5 border border-destructive/20 rounded-xl p-4 mb-8 flex gap-3">
