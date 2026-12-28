@@ -44,7 +44,13 @@ test("apply, approve, sell, unlock, boost and cash out", async () => {
   assert.equal((await call("writer", "/chapters/publish", paid)).status, 409, "unapproved authors cannot sell");
   assert.equal((await call("writer", "/monetization/author-panel")).status, 403);
   assert.equal((await call("writer", "/monetization/apply", { accepted: false })).status, 400);
-  const version = (await call(null, "/monetization/config")).data.agreementVersion;
+  const config = (await call(null, "/monetization/config")).data;
+  assert.match(config.agreementVersion, /-2$/, "the revised agreement must have a new version");
+  const readingTerms = config.agreement.find((section: { title: string }) => section.title.startsWith("2."));
+  assert.match(readingTerms.content, /dilediği zaman değiştirebilir/);
+  assert.match(readingTerms.content, /yalnızca yürürlük tarihinden sonra/);
+  assert.match(readingTerms.content, /geriye dönük değiştirilmez/);
+  const version = config.agreementVersion;
   assert.equal((await call("writer", "/monetization/apply", { accepted: true, agreementVersion: version })).data.authorStatus, "pending");
 
   assert.equal((await call("reader", "/monetization/admin/queue")).status, 403);

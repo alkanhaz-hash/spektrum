@@ -45,7 +45,7 @@ const SECTIONS = [
   {
     title: "7. Yazarlık ve Gelir Paylaşımı",
     content:
-      "Ücretli bölüm açmak için ayrıca yazarlık sözleşmesi kabul edilip başvuru onaylanmalıdır. Okuyucuların bölüm açmak için harcadığı jetonların %80'i yazara, %20'si platform masrafları için SPEKTRUM'a aittir. Kazanılan jetonlar, panelde gösterilen kur, asgari tutar ve koşullarla paraya çevrilebilir; yasal kesintiler uygulanabilir.",
+      "Ücretli bölüm açmak için ayrıca yazarlık sözleşmesi kabul edilip başvuru onaylanmalıdır. Mevcut paylaşım oranı, okuyucuların bölüm açmak için harcadığı jetonlarda %80 yazar ve %20 SPEKTRUM şeklindedir. SPEKTRUM jeton paylaşım oranlarını dilediği zaman değiştirebilir; yeni oran ve yürürlük tarihi uygulama içinde duyurulur ve yalnızca yürürlük tarihinden sonra yapılan ücretli bölüm açılışlarına uygulanır. Daha önce kazanılmış jetonlar geriye dönük değiştirilmez. Kazanılan jetonlar, panelde gösterilen kur, asgari tutar ve koşullarla paraya çevrilebilir; yasal kesintiler uygulanabilir.",
   },
   {
     title: "8. Telif Gelirleri",

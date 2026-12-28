@@ -1,4 +1,4 @@
-export const AGREEMENT_VERSION = "2026-12-yazar-1";
+export const AGREEMENT_VERSION = "2026-12-yazar-2";
 export const CHAPTER_PRICES = [5, 10, 15, 20, 30, 50] as const;
 /** Every price is a multiple of 5, so the 80% author share is always a whole number. */
 export const AUTHOR_SHARE_PERCENT = 80;
@@ -34,7 +34,7 @@ export const AUTHOR_AGREEMENT = [
   },
   {
     title: "2. Okunma kazancı: %80 yazar, %20 SPEKTRUM",
-    content: "Okuyucuların ücretli bölüm açmak için harcadığı jetonların %80'i yazara, %20'si platform masrafları için SPEKTRUM'a aittir. Ücretsiz okumalar jeton kazandırmaz.",
+    content: "Okuyucuların ücretli bölüm açmak için harcadığı jetonların mevcut paylaşımı %80 yazar, %20 platform masrafları için SPEKTRUM şeklindedir. Ücretsiz okumalar jeton kazandırmaz. SPEKTRUM, bu jeton paylaşım oranlarını dilediği zaman değiştirebilir. Yeni oranlar ve yürürlük tarihi uygulama içinde duyurulur; yalnızca yürürlük tarihinden sonra yapılan ücretli bölüm açılışlarına uygulanır. Önceki açılışlardan yazara tahakkuk etmiş jetonlar geriye dönük değiştirilmez.",
   },
   {
     title: "3. Telif gelirleri: %70 yazar, %30 SPEKTRUM",
