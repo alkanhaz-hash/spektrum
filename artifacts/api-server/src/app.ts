@@ -43,6 +43,14 @@ app.use("/api", router);
 // generates this directory before starting the API server.
 const webRoot = path.resolve(process.cwd(), "../spektrum/dist/public");
 const webIndex = path.join(webRoot, "index.html");
+const assetLinksFile = path.join(webRoot, ".well-known", "assetlinks.json");
+app.get("/.well-known/assetlinks.json", (_req, res, next) => {
+  if (!existsSync(assetLinksFile)) {
+    next();
+    return;
+  }
+  res.type("application/json").sendFile(assetLinksFile, { dotfiles: "allow" });
+});
 app.use(express.static(webRoot));
 app.get(/^(?!\/api(?:\/|$)).*/, (_req, res, next) => {
   if (!existsSync(webIndex)) {

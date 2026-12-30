@@ -40,6 +40,7 @@ module.exports = function withPlayExisting(config) {
         data: [
           { scheme: "https", host: "spektrumapp.com.tr", pathPrefix: "/ask/" },
           { scheme: "https", host: "spektrumapp.com.tr", pathPrefix: "/qa/" },
+          { scheme: "https", host: "spektrumapp.com.tr", pathPrefix: "/story/" },
         ],
         category: ["BROWSABLE", "DEFAULT"],
       },

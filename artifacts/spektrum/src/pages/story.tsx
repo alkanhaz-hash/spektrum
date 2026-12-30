@@ -23,6 +23,7 @@ import { WeeklyVoteButton } from "@/components/WeeklyVoteButton";
 import { useToast } from "@/hooks/use-toast";
 import { useLocale } from "@/contexts/LocaleContext";
 import { translateGenre } from "@workspace/spektrum-i18n";
+import { OpenInAppLink } from "@/components/OpenInAppLink";
 
 // ─── MAIN PAGE ────────────────────────────────────────────────────────────────
 
@@ -236,6 +237,11 @@ export default function StoryPage() {
   return (
     <AppLayout>
       <div className="container mx-auto px-4 py-10 max-w-4xl">
+        {(story.status === "published" || story.status === "completed") && (
+          <div className="mb-4">
+            <OpenInAppLink path={`/story/${encodeURIComponent(story.id)}`} />
+          </div>
+        )}
         {/* Cover + info */}
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col md:flex-row gap-8 mb-10">
           <div className="relative w-full md:w-48 h-64 md:h-72 rounded-2xl bg-gradient-to-br from-primary/20 to-secondary/20 border border-primary/20 overflow-hidden shrink-0">
