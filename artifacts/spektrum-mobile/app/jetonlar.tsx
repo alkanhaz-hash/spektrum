@@ -17,17 +17,35 @@ export default function WalletScreen() {
   const [config, setConfig] = useState<MoneyConfig | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [productError, setProductError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!user) return;
     setError(null);
+    setProductError(null);
     try {
       const nextConfig = await getMoneyConfig();
       setConfig(nextConfig);
       if (nextConfig.purchaseKey) {
         await syncPurchases().catch(() => {});
-        setProducts(await loadJetonProducts(nextConfig.purchaseKey, user.uid, Object.keys(nextConfig.products)).catch(() => []));
+        try {
+          const availableProducts = await loadJetonProducts(
+            nextConfig.purchaseKey,
+            user.uid,
+            Object.keys(nextConfig.products),
+          );
+          setProducts(availableProducts);
+          if (!availableProducts.length) {
+            setProductError("Jeton paketleri şu anda mağazadan alınamıyor. Lütfen daha sonra tekrar dene.");
+          }
+        } catch {
+          setProducts([]);
+          setProductError("Jeton paketleri şu anda mağazadan alınamıyor. Lütfen daha sonra tekrar dene.");
+        }
+      } else {
+        setProducts([]);
+        setProductError("Jeton satışı henüz yapılandırılmadı. Lütfen daha sonra tekrar dene.");
       }
       setMe(await getMe());
     } catch (e) { setError((e as Error).message); }
@@ -72,13 +90,15 @@ export default function WalletScreen() {
                       <Feather name="disc" size={22} color={colors.primary} />
                       <Text style={[text, { flex: 1, fontSize: 16 }]}>{money(jetons)} jeton</Text>
                       {busy === id ? <ActivityIndicator color={colors.primary} />
-                        : <Text style={[text, { color: product ? colors.primary : colors.mutedForeground }]}>{product?.priceString ?? "Yakında"}</Text>}
+                        : <Text style={[text, { color: product ? colors.primary : colors.mutedForeground }]}>
+                          {product?.priceString ?? (productError ? "Kullanılamıyor" : "Yakında")}
+                        </Text>}
                     </View>
                   </Card>
                 </TouchableOpacity>
               );
             })}
-            {!products.length && <Text style={muted}>Jeton satışı Google Play kurulumu tamamlanınca açılacak.</Text>}
+            {!products.length && productError && <Text style={muted}>{productError}</Text>}
             <Text style={muted}>Satın alınan jetonlar ücretli bölüm açmak ve öne çıkarmak içindir; nakde çevrilmez.</Text>
             <Text style={[text, { fontSize: 17 }]}>Hareketler</Text>
             {!me.transactions.length && <Text style={muted}>Henüz hareket yok.</Text>}
