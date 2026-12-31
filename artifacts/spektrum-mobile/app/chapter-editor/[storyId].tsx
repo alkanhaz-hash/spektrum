@@ -31,6 +31,7 @@ import {
 import { publishChapterContent } from "@/lib/moderation-service";
 import ChapterAudioSection from "@/components/ChapterAudioSection";
 import { getChapterContent, getMe, getMoneyConfig } from "@/lib/monetization";
+import { deleteChapter } from "@/lib/chapter-management";
 
 type ModerationStatus = "idle" | "checking" | "approved" | "pending_review" | "rejected";
 
@@ -42,6 +43,7 @@ export default function ChapterEditorScreen() {
 
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
+  const [authorNote, setAuthorNote] = useState("");
   const [loading, setLoading] = useState(!!chapterId);
   const [saving, setSaving] = useState(false);
   const [moderationStatus, setModerationStatus] = useState<ModerationStatus>("idle");
@@ -49,6 +51,8 @@ export default function ChapterEditorScreen() {
   const [nextOrder, setNextOrder] = useState(1);
   const [storyLanguage, setStoryLanguage] = useState<"tr" | "en">("tr");
   const [loadedChapterId, setLoadedChapterId] = useState<string | null>(null);
+  const [storyAuthorId, setStoryAuthorId] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const [price, setPrice] = useState(0);
   const [prices, setPrices] = useState<number[]>([]);
@@ -72,7 +76,7 @@ export default function ChapterEditorScreen() {
   const autoSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const publishedRef = useRef(false);
   const autoSaveInFlight = useRef<Promise<void> | null>(null);
-  const savedTextRef = useRef({ title: "", content: "" });
+  const savedTextRef = useRef({ title: "", content: "", authorNote: "" });
   const [autoSaveLabel, setAutoSaveLabel] = useState<"saved" | "saving" | null>(null);
 
   const wordCount = stripImageMarkers(content).trim().split(/\s+/).filter(Boolean).length;
@@ -81,6 +85,7 @@ export default function ChapterEditorScreen() {
     try {
       const story = await getStory(storyId);
       setStoryLanguage(story?.contentLanguage ?? "tr");
+      setStoryAuthorId(story?.authorId ?? null);
     } catch { /* moderation remains Turkish by default */ }
     if (!chapterId) {
       try {
@@ -95,16 +100,17 @@ export default function ChapterEditorScreen() {
       if (ch?.isPaid) {
         // The public document only holds the preview; editing it would destroy the chapter.
         const full = await getChapterContent(chapterId);
-        if (full.content) ch = { ...ch, content: full.content };
+        if (full.content) ch = { ...ch, content: full.content, authorNote: full.authorNote ?? ch.authorNote ?? "" };
         else if (full.paid) throw new Error("locked");
         setPrice(full.price ?? ch.price ?? 0);
       }
       if (ch) {
         liveRef.current = ch.status === "published" || ch.status === "pending_review";
         setIsLive(liveRef.current);
-        savedTextRef.current = { title: ch.title, content: ch.content };
+        savedTextRef.current = { title: ch.title, content: ch.content, authorNote: ch.authorNote ?? "" };
         setTitle(ch.title);
         setContent(ch.content);
+        setAuthorNote(ch.authorNote ?? "");
         setLoadedChapterId(ch.id);
       }
     } catch { setLoadError(true); }
@@ -114,7 +120,9 @@ export default function ChapterEditorScreen() {
   useEffect(() => { load(); }, [load]);
 
   useEffect(() => {
-    if (loadError || liveRef.current || !title || !content || !chapterId || (title === savedTextRef.current.title && content === savedTextRef.current.content)) return;
+    if (loadError || liveRef.current || !title || !content || !chapterId
+      || (title === savedTextRef.current.title && content === savedTextRef.current.content
+        && authorNote === savedTextRef.current.authorNote)) return;
     if (autoSaveTimer.current) { clearTimeout(autoSaveTimer.current); autoSaveTimer.current = null; }
     autoSaveTimer.current = setTimeout(async () => {
       if (publishedRef.current) return;
@@ -123,13 +131,14 @@ export default function ChapterEditorScreen() {
         const write = updateChapter(chapterId, {
           title,
           content,
+          authorNote: authorNote.trim(),
           status: "draft",
           isPaid: price > 0,
           price,
         });
         autoSaveInFlight.current = write;
         await write;
-        savedTextRef.current = { title, content };
+        savedTextRef.current = { title, content, authorNote: authorNote.trim() };
         setAutoSaveLabel("saved");
         setTimeout(() => setAutoSaveLabel(null), 2500);
       } catch {
@@ -139,17 +148,18 @@ export default function ChapterEditorScreen() {
       }
     }, 3000);
     return () => { if (autoSaveTimer.current) { clearTimeout(autoSaveTimer.current); autoSaveTimer.current = null; } };
-  }, [title, content, chapterId, price, loadError]);
+  }, [title, content, authorNote, chapterId, price, loadError]);
 
   useEffect(() => navigation.addListener("beforeRemove", (event: any) => {
     if (!liveRef.current || publishedRef.current
-      || (title === savedTextRef.current.title && content === savedTextRef.current.content)) return;
+      || (title === savedTextRef.current.title && content === savedTextRef.current.content
+        && authorNote === savedTextRef.current.authorNote)) return;
     event.preventDefault();
     Alert.alert("Kaydedilmemiş değişiklikler", "Yayınla'ya basmadan çıkarsan değişiklikler kaybolur.", [
       { text: "Düzenlemeye dön", style: "cancel" },
       { text: "Çık", style: "destructive", onPress: () => navigation.dispatch(event.data.action) },
     ]);
-  }), [navigation, title, content]);
+  }), [navigation, title, content, authorNote]);
 
   const addImage = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: "images", quality: 0.85 });
@@ -190,6 +200,7 @@ export default function ChapterEditorScreen() {
           storyId,
           title: title.trim(),
           content: content.trim(),
+          authorNote: authorNote.trim(),
           order: nextOrder,
           status: "draft",
           isPaid: price > 0,
@@ -200,6 +211,7 @@ export default function ChapterEditorScreen() {
         const updateData: any = {
           title: title.trim(),
           content: content.trim(),
+          authorNote: authorNote.trim(),
           status: "draft",
           isPaid: price > 0,
           price,
@@ -235,6 +247,7 @@ export default function ChapterEditorScreen() {
       await autoSaveInFlight.current?.catch(() => {});
       const result = await publishChapterContent({
         storyId, chapterId: chapterId || undefined, title: title.trim(), content: content.trim(), order: nextOrder,
+        authorNote: authorNote.trim(),
         isPaid: price > 0, price,
       });
 
@@ -266,6 +279,32 @@ export default function ChapterEditorScreen() {
     } finally {
       setSaving(false);
     }
+  };
+
+  const confirmDeleteChapter = () => {
+    if (!chapterId || user?.uid !== storyAuthorId || saving || deleting) return;
+    Alert.alert(
+      "Bölüm silinsin mi?",
+      "Bölüm okurlara kapatılacak ve metni kaldırılacak. Yayımlanmış veya jetonla açılmış bölümlerde okurlar erişimi kaybeder; otomatik jeton iadesi yapılmaz. Önceki işlem kayıtları korunur. Bu işlem geri alınamaz.",
+      [
+        { text: "Vazgeç", style: "cancel" },
+        {
+          text: "Bölümü sil",
+          style: "destructive",
+          onPress: async () => {
+            setDeleting(true);
+            try {
+              await deleteChapter(chapterId);
+              router.replace({ pathname: "/story-manage/[id]", params: { id: storyId } });
+            } catch (error) {
+              Alert.alert("Silinemedi", error instanceof Error ? error.message : "Bölüm silinemedi. Tekrar dene.");
+            } finally {
+              setDeleting(false);
+            }
+          },
+        },
+      ],
+    );
   };
 
   if (loading) {
@@ -318,9 +357,20 @@ export default function ChapterEditorScreen() {
         <Text style={[styles.headerTitle, { color: colors.foreground }]}>
           {chapterId ? "Bölümü Düzenle" : "Yeni Bölüm"}
         </Text>
-        <View style={{ width: 36 }}>
+        <View style={styles.headerActions}>
           {autoSaveLabel === "saving" && <ActivityIndicator size="small" color={colors.mutedForeground} />}
           {autoSaveLabel === "saved" && <Feather name="check" size={18} color="#22c55e" />}
+          {chapterId && loadedChapterId && user?.uid === storyAuthorId && (
+            <TouchableOpacity
+              onPress={confirmDeleteChapter}
+              disabled={saving || deleting}
+              accessibilityRole="button"
+              accessibilityLabel="Bölümü sil"
+              style={styles.deleteButton}
+            >
+              {deleting ? <ActivityIndicator size="small" color="#ef4444" /> : <Feather name="trash-2" size={18} color="#ef4444" />}
+            </TouchableOpacity>
+          )}
         </View>
       </View>
 
@@ -363,6 +413,20 @@ export default function ChapterEditorScreen() {
             {addingImage ? <ActivityIndicator size="small" color={colors.primary} /> : <Feather name="image" size={16} color={colors.primary} />}
             <Text style={{ color: colors.primary, fontFamily: "Inter_600SemiBold" }}>İmlecin olduğu yere görsel ekle</Text>
           </TouchableOpacity>
+          <Text style={[styles.fieldLabel, { color: colors.mutedForeground, marginTop: 16 }]}>Yazar notu (isteğe bağlı)</Text>
+          <TextInput
+            style={[styles.noteInput, { backgroundColor: colors.card, borderColor: colors.border, color: colors.foreground }]}
+            placeholder="Okurlara bu bölümle ilgili bir not bırak..."
+            placeholderTextColor={colors.mutedForeground}
+            value={authorNote}
+            onChangeText={setAuthorNote}
+            maxLength={2000}
+            multiline
+            textAlignVertical="top"
+          />
+          <Text style={{ color: colors.mutedForeground, fontSize: 11, textAlign: "right" }}>
+            {authorNote.length}/2000
+          </Text>
           {imageKeys(content).map((key, index) => (
             <View key={`${key}-${index}`} style={{ gap: 4, marginTop: 8 }}>
               <ChapterImage imageKey={key} />
@@ -508,6 +572,8 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
   },
   backBtn: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
+  headerActions: { minWidth: 36, flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: 10 },
+  deleteButton: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
   headerTitle: { fontSize: 17, fontFamily: "Inter_600SemiBold", flex: 1, textAlign: "center" },
   body: { padding: 16, gap: 8 },
   fieldLabel: { fontSize: 13, fontFamily: "Inter_500Medium", marginBottom: 6 },
@@ -536,6 +602,16 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_400Regular",
     lineHeight: 24,
     minHeight: 300,
+  },
+  noteInput: {
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    fontSize: 14,
+    fontFamily: "Inter_400Regular",
+    lineHeight: 21,
+    minHeight: 96,
   },
   moderationBanner: {
     flexDirection: "row",

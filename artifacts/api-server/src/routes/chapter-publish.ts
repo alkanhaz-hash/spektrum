@@ -21,9 +21,12 @@ export function createChapterPublishRouter(services = { auth: adminAuth, db: adm
         uid = token.uid;
       } catch { res.status(401).json({ error: "Oturumunu yenileyip tekrar dene." }); return; }
       const { storyId, chapterId, title, content, order, isPaid, price } = req.body ?? {};
+      const hasAuthorNote = Object.prototype.hasOwnProperty.call(req.body ?? {}, "authorNote");
+      const authorNote = hasAuthorNote ? req.body.authorNote : undefined;
       if (!validAudioId(storyId) || (chapterId != null && !validAudioId(chapterId))
         || typeof title !== "string" || !title.trim() || title.length > 200
-        || typeof content !== "string" || stripImageMarkers(content).trim().length < 50 || content.length > 500_000) {
+        || typeof content !== "string" || stripImageMarkers(content).trim().length < 50 || content.length > 500_000
+        || (hasAuthorNote && (typeof authorNote !== "string" || authorNote.length > 2000))) {
         res.status(400).json({ error: "Geçerli bir başlık ve en az 50 karakterlik bölüm metni gerekli." }); return;
       }
       const wordCount = stripImageMarkers(content).trim().split(/\s+/).length;
@@ -48,13 +51,18 @@ export function createChapterPublishRouter(services = { auth: adminAuth, db: adm
         if (paidSnap.exists && typeof isPaid !== "boolean") return { denied: false as const, blocked: "Bu ücretli bölümü düzenlemek için uygulamayı güncelle." };
         if (isPaid === true && authorSnap.data()?.status !== "approved") return { denied: false as const, blocked: "Ücretli bölüm için yazarlık onayı gerekli." };
         // The server, never the client, decides publication status.
-        const moderation = moderateTextContent(stripImageMarkers(content), story.contentLanguage ?? "tr");
+        const storedAuthorNote = hasAuthorNote
+          ? authorNote.trim()
+          : String(paidSnap.data()?.authorNote ?? chapter?.authorNote ?? "");
+        const moderationText = [stripImageMarkers(content), storedAuthorNote].filter(Boolean).join("\n\n");
+        const moderation = moderateTextContent(moderationText, story.contentLanguage ?? "tr");
         if (moderation.action === "rejected") return { denied: false as const, ...moderation };
         const status = moderation.action === "approved" ? "published" : "pending_review";
-        if (isPaid === true) tx.set(paidRef, { storyId, authorUid: uid, content, price });
+        if (isPaid === true) tx.set(paidRef, { storyId, authorUid: uid, content, authorNote: storedAuthorNote, price });
         else if (paidSnap.exists) tx.delete(paidRef);
         tx.set(chapterRef, {
           title: title.trim(), content: isPaid === true ? teaserOf(content) : content, storyId, status,
+          authorNote: isPaid === true ? "" : storedAuthorNote,
           wordCount,
           isPaid: isPaid === true, price: isPaid === true ? price : 0, moderationCategories: moderation.categories,
           updatedAt: FieldValue.serverTimestamp(),

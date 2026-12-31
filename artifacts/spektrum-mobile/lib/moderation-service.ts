@@ -8,7 +8,7 @@ export interface ModerationResult {
 
 export async function publishChapterContent(input: {
   storyId: string; chapterId?: string; title: string; content: string; order: number;
-  isPaid: boolean; price: number;
+  authorNote?: string; isPaid: boolean; price: number;
 }): Promise<ModerationResult & { chapterId: string }> {
   const { auth } = await import("./firebase");
   if (!auth.currentUser) throw new Error("Yayınlamak için giriş yapmalısın.");

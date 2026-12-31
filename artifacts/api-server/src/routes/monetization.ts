@@ -143,7 +143,7 @@ export function createMonetizationRouter(services: {
     const unlocked = privileged || (!!viewer
       && (await db.collection("chapterUnlocks").doc(unlockId(viewer.uid, chapterId)).get()).exists);
     return unlocked
-      ? { paid: true, locked: false, price: paid.price, content: paid.content }
+      ? { paid: true, locked: false, price: paid.price, content: paid.content, authorNote: paid.authorNote ?? "" }
       : { paid: true, locked: true, price: paid.price };
   }));
 

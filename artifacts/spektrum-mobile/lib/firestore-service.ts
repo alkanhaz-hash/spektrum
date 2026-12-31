@@ -52,10 +52,11 @@ export interface Chapter {
   storyId: string;
   title: string;
   content: string;
+  authorNote?: string;
   order: number;
   wordCount: number;
   readCount: number;
-  status: "published" | "pending_review" | "draft" | "rejected";
+  status: "published" | "pending_review" | "draft" | "rejected" | "deleted";
   moderationCategories?: string[];
   rejectionReason?: string;
   isPaid?: boolean;
@@ -240,6 +241,7 @@ export async function getChapters(storyId: string): Promise<Chapter[]> {
   const snap = await getDocs(q);
   return snap.docs
     .map((d) => ({ id: d.id, ...d.data() } as Chapter))
+    .filter((chapter) => chapter.status !== "deleted")
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 }
 
@@ -248,6 +250,7 @@ export async function getAllChapters(storyId: string): Promise<Chapter[]> {
   const snap = await getDocs(q);
   return snap.docs
     .map((d) => ({ id: d.id, ...d.data() } as Chapter))
+    .filter((chapter) => chapter.status !== "deleted")
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 }
 
@@ -261,6 +264,7 @@ export async function createChapter(data: {
   storyId: string;
   title: string;
   content: string;
+  authorNote?: string;
   order: number;
   status: Chapter["status"];
   isPaid?: boolean;
@@ -284,7 +288,7 @@ export async function createChapter(data: {
 
 export async function updateChapter(
   chapterId: string,
-  data: Partial<Pick<Chapter, "title" | "content" | "status" | "moderationCategories" | "rejectionReason" | "isPaid" | "price">>
+  data: Partial<Pick<Chapter, "title" | "content" | "authorNote" | "status" | "moderationCategories" | "rejectionReason" | "isPaid" | "price">>
 ): Promise<void> {
   const update: Record<string, unknown> = { ...data, updatedAt: serverTimestamp() };
   if (data.content) {

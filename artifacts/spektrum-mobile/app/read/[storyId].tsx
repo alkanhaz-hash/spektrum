@@ -294,7 +294,7 @@ export default function ReaderScreen() {
         const canReviewUnpublished = !!currentStory && !!user && (
           user.uid === currentStory.authorId || profile?.role === "moderator" || profile?.role === "admin"
         );
-        if (!ch || !currentStory || ch.storyId !== sid
+        if (!ch || ch.status === "deleted" || !currentStory || ch.storyId !== sid
             || (ch.status !== "published" && !canReviewUnpublished)) {
           setChapter(null);
           setStory(currentStory);
@@ -312,7 +312,7 @@ export default function ReaderScreen() {
           } else {
             try {
               const access = await getChapterContent(cid);
-              if (access.content) visible = { ...ch, content: access.content };
+              if (access.content) visible = { ...ch, content: access.content, authorNote: access.authorNote ?? ch.authorNote ?? "" };
               else if (access.locked) {
                 const balance = user ? await getMe().then(me => me.wallet.purchased + me.wallet.earned).catch(() => null) : null;
                 nextLock = { price: access.price ?? null, balance };
@@ -555,6 +555,15 @@ export default function ReaderScreen() {
                 </Text>
               </View>
             )}
+            {!!chapter.authorNote?.trim() && (!lock || isReviewPreview) && (
+              <View style={[styles.authorNote, { backgroundColor: colors.primary + "0D", borderColor: colors.primary + "30" }]}>
+                <View style={styles.authorNoteHeading}>
+                  <Feather name="edit-3" size={15} color={colors.primary} />
+                  <Text style={[styles.authorNoteTitle, { color: colors.primary }]}>Yazardan not</Text>
+                </View>
+                <Text style={[styles.authorNoteText, { color: colors.foreground }]}>{chapter.authorNote}</Text>
+              </View>
+            )}
             <View style={styles.navRow}>
               <TouchableOpacity
                 style={[styles.navBtn, { borderColor: colors.border, opacity: prevChapter ? 1 : 0.3 }]}
@@ -660,6 +669,10 @@ const styles = StyleSheet.create({
   },
   totalText: { fontSize: 13, fontFamily: "Inter_400Regular" },
   emptyContent: { fontSize: 15, fontFamily: "Inter_400Regular", textAlign: "center", paddingTop: 40 },
+  authorNote: { borderWidth: 1, borderRadius: 14, padding: 14, gap: 8, marginTop: 12 },
+  authorNoteHeading: { flexDirection: "row", alignItems: "center", gap: 7 },
+  authorNoteTitle: { fontSize: 13, fontFamily: "Inter_700Bold" },
+  authorNoteText: { fontSize: 14, fontFamily: "Inter_400Regular", lineHeight: 21 },
   navRow: { flexDirection: "row", gap: 12, marginTop: 32 },
   navBtn: {
     flex: 1,

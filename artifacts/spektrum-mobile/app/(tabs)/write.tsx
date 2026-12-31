@@ -16,6 +16,7 @@ import {
   AppState,
 } from "react-native";
 import * as ImagePicker from "expo-image-picker";
+import StoryCoverCropModal from "@/components/StoryCoverCropModal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router, useFocusEffect } from "expo-router";
 import { Feather } from "@expo/vector-icons";
@@ -89,6 +90,7 @@ export default function WriteScreen() {
   const [genre, setGenre] = useState(GENRES[0]);
   const [contentLanguage, setContentLanguage] = useState<Locale>(locale);
   const [coverUri, setCoverUri] = useState<string | null>(null);
+  const [cropAsset, setCropAsset] = useState<ImagePicker.ImagePickerAsset | null>(null);
 
   useEffect(() => setContentLanguage(locale), [locale]);
 
@@ -130,12 +132,11 @@ export default function WriteScreen() {
     }
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: "images",
-      allowsEditing: true,
-      aspect: [2, 3],
-      quality: 0.85,
+      allowsEditing: false,
+      quality: 1,
     });
     if (!result.canceled && result.assets[0]) {
-      setCoverUri(result.assets[0].uri);
+      setCropAsset(result.assets[0]);
     }
   };
 
@@ -175,6 +176,7 @@ export default function WriteScreen() {
 
   const closeModal = () => {
     setCreating(false);
+    setCropAsset(null);
     setTitle(""); setSummary(""); setGenre(GENRES[0]); setContentLanguage(locale); setCoverUri(null);
   };
 
@@ -301,17 +303,34 @@ export default function WriteScreen() {
             contentContainerStyle={styles.modalBody}
             keyboardShouldPersistTaps="handled"
           >
-            <TouchableOpacity style={[styles.coverPicker, { borderColor: colors.border, backgroundColor: colors.card }]} onPress={pickCover} activeOpacity={0.8}>
-              {coverUri ? (
-                <Image source={{ uri: coverUri }} style={styles.coverPickerImage} />
-              ) : (
-                <View style={styles.coverPickerPlaceholder}>
-                  <Feather name="image" size={28} color={colors.mutedForeground} />
-                  <Text style={[styles.coverPickerLabel, { color: colors.mutedForeground }]}>{t("Kapak Seç")}</Text>
-                  <Text style={[styles.coverPickerSub, { color: colors.mutedForeground + "80" }]}>{t("İsteğe bağlı")}</Text>
-                </View>
-              )}
-            </TouchableOpacity>
+            <View style={[styles.coverPicker, { borderColor: colors.border, backgroundColor: colors.card }]}>
+              <TouchableOpacity onPress={pickCover} activeOpacity={0.85} accessibilityRole="button" accessibilityLabel="Dikey kitap kapağı seç">
+                {coverUri ? (
+                  <Image source={{ uri: coverUri }} style={styles.coverPickerImage} />
+                ) : (
+                  <View style={[styles.coverPickerImage, styles.coverPickerPlaceholder, { backgroundColor: colors.primary + "12" }]}>
+                    <Feather name="image" size={26} color={colors.mutedForeground} />
+                  </View>
+                )}
+              </TouchableOpacity>
+              <View style={styles.coverPickerDetails}>
+                <Text style={[styles.coverPickerLabel, { color: colors.foreground }]}>Kitap kapağı</Text>
+                <Text style={[styles.coverPickerSub, { color: colors.mutedForeground }]}>
+                  Dikey 2:3 görünümde kadrajını ayarla.
+                </Text>
+                <TouchableOpacity
+                  onPress={pickCover}
+                  activeOpacity={0.8}
+                  accessibilityRole="button"
+                  style={[styles.coverPickerButton, { borderColor: colors.primary }]}
+                >
+                  <Feather name="image" size={15} color={colors.primary} />
+                  <Text style={[styles.coverPickerButtonText, { color: colors.primary }]}>
+                    {coverUri ? "Kapağı değiştir" : "Kapak seç"}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
 
             <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>{t("Başlık *")}</Text>
             <TextInput
@@ -415,6 +434,17 @@ export default function WriteScreen() {
           </View>
         </KeyboardAvoidingView>
       </Modal>
+      <StoryCoverCropModal
+        visible={!!cropAsset}
+        uri={cropAsset?.uri ?? ""}
+        width={cropAsset?.width ?? 1}
+        height={cropAsset?.height ?? 1}
+        onCancel={() => setCropAsset(null)}
+        onSave={(uri) => {
+          setCoverUri(uri);
+          setCropAsset(null);
+        }}
+      />
     </View>
   );
 }
@@ -479,17 +509,22 @@ const styles = StyleSheet.create({
   createButtonDisabled: { opacity: 0.65 },
   createButtonText: { color: "#fff", fontSize: 16, fontFamily: "Inter_600SemiBold" },
   coverPicker: {
-    height: 160,
+    minHeight: 180,
     borderRadius: 14,
     borderWidth: 1,
-    borderStyle: "dashed",
-    overflow: "hidden",
+    padding: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
     marginBottom: 8,
   },
-  coverPickerImage: { width: "100%", height: "100%", resizeMode: "cover" },
-  coverPickerPlaceholder: { flex: 1, alignItems: "center", justifyContent: "center", gap: 6 },
-  coverPickerLabel: { fontSize: 14, fontFamily: "Inter_500Medium" },
-  coverPickerSub: { fontSize: 12, fontFamily: "Inter_400Regular" },
+  coverPickerImage: { width: 104, height: 156, borderRadius: 9, resizeMode: "cover" },
+  coverPickerPlaceholder: { alignItems: "center", justifyContent: "center" },
+  coverPickerDetails: { flex: 1, alignItems: "flex-start", gap: 8 },
+  coverPickerLabel: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
+  coverPickerSub: { fontSize: 12, fontFamily: "Inter_400Regular", lineHeight: 17 },
+  coverPickerButton: { minHeight: 38, flexDirection: "row", alignItems: "center", gap: 7, paddingHorizontal: 11, borderRadius: 10, borderWidth: 1 },
+  coverPickerButtonText: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
   fieldLabel: { fontSize: 13, fontFamily: "Inter_500Medium", marginTop: 8, marginBottom: 4 },
   textInput: {
     borderRadius: 12,

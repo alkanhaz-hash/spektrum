@@ -23,7 +23,7 @@ export type ReviewQueue = {
     chapterCount: number; readCount: number; likeCount: number; joinedAt: number; appliedAt: number }[];
   payouts: { id: string; uid: string; jetons: number; tryAmount: number; fullName: string; iban: string; createdAt: number }[];
 };
-export type ChapterContent = { paid: boolean; locked: boolean; price?: number; content?: string };
+export type ChapterContent = { paid: boolean; locked: boolean; price?: number; content?: string; authorNote?: string };
 export type BoostedStory = { id: string; title: string; coverUrl: string; authorName: string; genre: string; contentLanguage: string };
 
 export class MoneyApiError extends Error {
@@ -66,7 +66,7 @@ export const decidePayout = (id: string, action: "paid" | "rejected") =>
 export const syncPurchases = () => call<{ credited: number }>("/monetization/purchases/sync", {});
 
 /** Staff review must see the whole text of a paid chapter, not its public preview. */
-export async function withFullContent<T extends { id: string; content?: string; isPaid?: boolean }>(chapter: T): Promise<T> {
+export async function withFullContent<T extends { id: string; content?: string; authorNote?: string; isPaid?: boolean }>(chapter: T): Promise<T> {
   if (!chapter.isPaid) return chapter;
   try {
     const full = await getChapterContent(chapter.id);
@@ -75,7 +75,7 @@ export async function withFullContent<T extends { id: string; content?: string; 
     const preview = (chapter.content ?? "").replace(/…$/, "");
     const content = full.content.startsWith(preview) ? full.content
       : `[UYARI: Herkese açık önizleme tam metinle uyuşmuyor. Önizleme:]\n${chapter.content}\n\n[Tam metin:]\n${full.content}`;
-    return { ...chapter, content };
+    return { ...chapter, content, authorNote: full.authorNote ?? chapter.authorNote ?? "" };
   } catch {
     return { ...chapter, content: `[UYARI: Ücretli bölümün tam metni alınamadı; onaylamadan önce ekranı yenile.]\n${chapter.content ?? ""}` };
   }
