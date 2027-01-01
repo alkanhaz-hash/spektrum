@@ -44,6 +44,10 @@ args = "Spektrum API"
 task = "workflow.run"
 args = "Spektrum Mobile Preview"
 
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "Spektrum Mobile Webview"
+
 [[workflows.workflow]]
 name = "Spektrum API"
 author = "agent"
@@ -74,7 +78,19 @@ author = "agent"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "PORT=5000 pnpm --filter @workspace/spektrum-mobile dev"
+args = "PORT=24811 pnpm --filter @workspace/spektrum-mobile dev"
+waitForPort = 24811
+
+[workflows.workflow.metadata]
+outputType = "console"
+
+[[workflows.workflow]]
+name = "Spektrum Mobile Webview"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "PORT=5000 MOBILE_PREVIEW_PORT=24811 node artifacts/spektrum-mobile/scripts/preview-proxy.cjs"
 waitForPort = 5000
 
 [workflows.workflow.metadata]
