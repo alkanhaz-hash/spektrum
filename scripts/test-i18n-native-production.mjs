@@ -10,8 +10,7 @@ const mobileRequire = createRequire(path.join(mobileRoot, "package.json"));
 const nativeRequire = createRequire(mobileRequire.resolve("react-native/package.json"));
 const babel = mobileRequire("@babel/core");
 const translations = {
-  Hikayeler: "Stories",
-  "Burada Yaşar": "Come to life here",
+  "Her hikâyenin bir yeri vardır.": "Every story has a place.",
   Profil: "Profile",
 };
 
@@ -44,6 +43,8 @@ function productionModule(source, filename, locale = "tr") {
     "@/contexts/AuthContext": { useAuth: () => ({ user: null }) },
     "@/lib/firestore-service": { GENRES: [] },
     "@/lib/genre-images": { getGenreImage: () => null },
+    "@/lib/monetization": { getBoostedStories: async () => ({ stories: [] }) },
+    "@/lib/weekly-voting": { getWeeklyLeaderboard: async () => null },
     "@/components/BoostedStories": { __esModule: true, default: "BoostedStories" },
     "@/components/MobileStatusBar": { __esModule: true, default: "MobileStatusBar" },
     "@/components/AudioBadge": { __esModule: true, default: "AudioBadge" },
@@ -66,13 +67,15 @@ function textOf(element) {
   return textOf(element.props?.children);
 }
 
-test("real home hero renders after the full Expo production transform", () => {
-  const filename = path.join(mobileRoot, "app/(tabs)/index.tsx");
-  const source = `${readFileSync(filename, "utf8")}\nexport { HeroSection };`;
-  for (const locale of ["tr", "en"]) {
-    const { HeroSection } = productionModule(source, filename, locale);
-    const rendered = HeroSection();
-    assert.match(textOf(rendered), locale === "tr" ? /Hikayeler Burada Yaşar/ : /Stories Come to life here/);
+test("real home screen renders after the full Expo production transform", () => {
+  const filename = path.join(mobileRoot, "src/home-bookshelf/MobileBookshelfHome.tsx");
+  const source = readFileSync(filename, "utf8");
+  const React = mobileRequire("react");
+  const { renderToStaticMarkup } = mobileRequire("react-dom/server");
+  console.error = () => {}; // Host-element casing warnings from the string mocks.
+  for (const [locale, title] of [["tr", /Her hikâyenin bir yeri vardır\./], ["en", /Every story has a place\./]]) {
+    const Home = productionModule(source, filename, locale).default;
+    assert.match(renderToStaticMarkup(React.createElement(Home)), title);
   }
 });
 

@@ -2,12 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import express from "express";
 import { createChapterPublishRouter } from "../src/routes/chapter-publish";
-import { CHAPTER_PRICES, MIN_PAID_WORDS } from "../src/lib/monetization-config";
+import { AGREEMENT_VERSION, CHAPTER_PRICES, MIN_PAID_WORDS } from "../src/lib/monetization-config";
 
 test("publication checks ownership and moderation on the server and commits free chapters atomically", async () => {
   const documents = new Map<string, any>([
     ["users/author", { role: "user" }],
-    ["authorAccounts/author", { status: "approved" }],
+    ["authorAccounts/author", { status: "approved", agreementVersion: AGREEMENT_VERSION }],
     ["stories/book", { authorId: "author", contentLanguage: "tr", chapterCount: 0, status: "draft" }],
     ["stories/pending-book", { authorId: "author", contentLanguage: "tr", chapterCount: 0, status: "draft" }],
   ]);

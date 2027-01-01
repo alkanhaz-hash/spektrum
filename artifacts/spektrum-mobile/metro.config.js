@@ -8,8 +8,9 @@ const workspaceRoot = path.resolve(projectRoot, "../..");
 
 const config = getDefaultConfig(projectRoot);
 
-// pnpm workspace: Metro'ya hem lokal hem workspace root node_modules'ü göster
-config.watchFolders = [...new Set([...(config.watchFolders ?? []), workspaceRoot])];
+// pnpm workspace: Expo'nun varsayılan watchFolders listesi paketleri ve kök
+// node_modules'ü zaten kapsar. Tüm kökü izleme: .local altındaki kısa ömürlü
+// klasörler Metro'yu (ve onunla /api vekilini) çökertiyor.
 
 // A local compiler change must invalidate already-transformed screen modules.
 config.cacheVersion = createHash("sha256")

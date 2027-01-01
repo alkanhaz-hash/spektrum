@@ -1,9 +1,9 @@
 ---
 name: Expo önizleme izleyicisi
-description: Metro'nun geçici test görselleri kopyalanırken oluşabilen dosya izleme yarışını ayırt etme.
+description: Metro'nun kısa ömürlü dizinlerde ENOENT ile çökmesi, önizlemeyi ve /api vekilini birlikte düşürür.
 ---
-Test kanıtı görsellerinin geçici kopya dizinleri uygulama kaynakları gibi izlenmemeli.
+Metro tüm çalışma alanı kökünü izlememeli; Expo'nun varsayılan watchFolders listesi yeterli. Kısa ömürlü test kanıtları da izleme dışında kalmalı.
 
-**Why:** Tarayıcı testleri başarıyla bitmesine rağmen, ekran görüntüsü aktarımının kısa ömürlü `.copy-*` dizini Metro'nun dizin taraması ile izleme başlangıcı arasında silindi; `ENOENT` hatası geliştirme sunucusunu kapattı. Bu bir uygulama ekranı veya Android yayın hatası değildi.
+**Why:** Hem `.copy-*` görsel dizinleri hem `.local` altındaki geçici klasörler tarama ile izleme arasında silinip sunucuyu kapattı. Sunucu /api vekilliği de yaptığı için uygulamada "servis geçerli yanıt vermedi" benzeri hatalar görülebilir.
 
-**How to apply:** Önizleme testi sonunda sunucu düşerse dosya izleyicisinin hata yolunu kontrol et. Geçici test kanıtlarını izleme dışında bırak; gerçek görsel veya paylaşılan kaynak dizinlerinin tamamını dışlama.
+**How to apply:** Önizlemede API hatası raporlanırsa önce Metro iş akışının ayakta olup olmadığını ve günlükteki `watch` ENOENT izini kontrol et.
