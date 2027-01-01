@@ -1,7 +1,7 @@
 import { before, after, test } from "node:test";
 import assert from "node:assert/strict";
 import { createFixture, projectId } from "./weekly-voting-fixture.mjs";
-import { getVotingWeek, recordWeeklyVote, getWeeklyStandings, removeWeeklyVotesForUser } from "../src/lib/weekly-voting.ts";
+import { getVotingWeek, recordWeeklyVote, getWeeklyStandings, removeWeeklyVotesForUser, recordPaidWeeklyVote, settleDueWeeklyVoteRewards } from "../src/lib/weekly-voting.ts";
 
 let f;
 before(async () => { f = await createFixture(); });
@@ -111,6 +111,34 @@ test("top three excludes unpublished, deleted and incomplete imports, paginating
   assert.ok(!JSON.stringify(first).includes("PRIVATE_DRAFT_TITLE"));
   assert.ok(!JSON.stringify(first).includes("voterUid"));
 });
+test("extra votes cost 34 once per request and the weekly pool pays 50/30/20 exactly once", async () => {
+  const at = new Date("2027-04-05T10:00:00Z");
+  const week = getVotingWeek(at);
+  const uid = f.accounts.reader.uid;
+  await assert.rejects(recordPaidWeeklyVote(f.db, uid, f.storyId, "request-no-balance-1", at), { code: "INSUFFICIENT_BALANCE" });
+  await f.db.doc(`wallets/${uid}`).set({ purchased: 200, earned: 0 });
+  const targets = [];
+  for (const [index, count] of [[1, 3], [2, 2], [3, 1]]) {
+    const storyId = `prize_${index}`, authorId = `prize_author_${index}`;
+    await f.db.doc(`users/${authorId}`).set({ displayName: authorId });
+    await f.db.doc(`stories/${storyId}`).set({ ...f.published, authorId });
+    for (let n = 0; n < count; n++) targets.push({ storyId, requestId: `request-${index}-${n}-abcdefgh` });
+  }
+  for (const target of targets.slice(0, 5)) await recordPaidWeeklyVote(f.db, uid, target.storyId, target.requestId, at);
+  const retry = await recordPaidWeeklyVote(f.db, uid, targets[0].storyId, targets[0].requestId, at);
+  assert.equal(retry.charged, 0);
+  assert.equal(retry.balance, 30);
+  await f.db.doc(`wallets/${uid}`).update({ purchased: 34 });
+  await recordPaidWeeklyVote(f.db, uid, targets[5].storyId, targets[5].requestId, at);
+  const revenue = (await f.db.doc(`weeklyVoteRevenue/${week.weekId}`).get()).data();
+  assert.deepEqual([revenue.tokensCollected, revenue.authorPoolTokens, revenue.platformShareTokens], [204, 102, 102]);
+  assert.equal(await settleDueWeeklyVoteRewards(f.db, at), 0);
+  const later = new Date(week.endsAt);
+  assert.equal(await settleDueWeeklyVoteRewards(f.db, later), 1);
+  assert.equal(await settleDueWeeklyVoteRewards(f.db, later), 0);
+  const earned = await Promise.all([1, 2, 3].map(async i => (await f.db.doc(`wallets/prize_author_${i}`).get()).data().earned));
+  assert.deepEqual(earned, [51, 30.6, 20.4]);
+});
 test("real Firestore rules deny ballot and tally reads/lists/writes to all client roles", async () => {
   const week = getVotingWeek().weekId;
   const root = `http://127.0.0.1:18081/v1/projects/${projectId}/databases/(default)/documents`;
@@ -132,7 +160,7 @@ test("real Firestore rules deny ballot and tally reads/lists/writes to all clien
   }
 });
 test("account deletion removes all private weekly choices and decrements each tally exactly once", async () => {
-  assert.equal(await removeWeeklyVotesForUser(f.db, f.accounts.reader.uid), 2);
+  assert.equal(await removeWeeklyVotesForUser(f.db, f.accounts.reader.uid), 8);
   assert.equal(await removeWeeklyVotesForUser(f.db, f.accounts.reader.uid), 0);
   assert.equal((await f.db.collection("weeklyStoryBallots").where("voterUid", "==", f.accounts.reader.uid).get()).size, 0);
   assert.deepEqual((await api()).data.entries, []);

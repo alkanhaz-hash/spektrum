@@ -143,8 +143,10 @@ export async function createStatus(
     throw new Error("Fotoğraf çok büyük. Daha küçük bir görsel seç.");
   }
   const expiresAt = Timestamp.fromDate(new Date(Date.now() + 24 * 60 * 60 * 1000));
+  // Firestore "undefined" alan kabul etmez; metin ve fotoğraf durumlarının boş alanlarını ayıkla.
+  const fields = Object.fromEntries(Object.entries(data).filter(([, value]) => value !== undefined));
   const ref = await addDoc(collection(db, "statuses"), {
-    ...data,
+    ...fields,
     uid,
     viewedBy: [],
     createdAt: serverTimestamp(),

@@ -7,6 +7,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useLocale } from "@/contexts/LocaleContext";
 import { castWeeklyVote, getMyWeeklyVote, type WeeklyVoteStatus } from "@/lib/weekly-voting";
 
+import { WeeklyExtraVote } from "@/components/WeeklyExtraVote";
+
 interface Props { storyId: string; authorId: string; status: string }
 
 export function WeeklyVoteButton({ storyId, authorId, status }: Props) {
@@ -93,7 +95,7 @@ export function WeeklyVoteButton({ storyId, authorId, status }: Props) {
   );
 
   if (!uid) return shell(<>
-    {text(t("Her hafta yayımlanmış tek bir hikayeye oy verebilirsin."))}
+    {text(t("Her hafta bir ücretsiz oy hakkın var."))}
     <TouchableOpacity style={[styles.btn, { backgroundColor: colors.primary }]} onPress={() => router.push("/auth")} accessibilityRole="button" accessibilityLabel={t("Oy vermek için giriş yap")}>
       <Text style={[styles.btnText, { color: colors.primaryForeground }]}>{t("Oy vermek için giriş yap")}</Text>
     </TouchableOpacity>
@@ -122,7 +124,7 @@ export function WeeklyVoteButton({ storyId, authorId, status }: Props) {
         <Text style={{ color: colors.primary, fontFamily: "Inter_600SemiBold" }}>{t("Oy verdiğin hikayeye git")}</Text>
       </TouchableOpacity>
     </>) : confirming ? (<>
-      {text(t("Haftada yalnızca bir oy hakkın var ve verdikten sonra geri alınamaz ya da değiştirilemez. Bu hikayeye oy vermek istiyor musun?"))}
+      {text(t("Haftada bir ücretsiz oy hakkın var ve verdikten sonra geri alınamaz ya da değiştirilemez. Bu hikayeye oy vermek istiyor musun?"))}
       <View style={styles.actions}>
         <TouchableOpacity style={[styles.btn, styles.flex, { backgroundColor: colors.primary, opacity: pending ? 0.6 : 1 }]} onPress={confirm} disabled={pending} accessibilityRole="button" accessibilityLabel="Oyumu ver, geri alınamaz" accessibilityState={{ disabled: pending, busy: pending }}>
           {pending ? <ActivityIndicator size="small" color={colors.primaryForeground} /> : <Text style={[styles.btnText, { color: colors.primaryForeground }]}>{t("Evet, oyumu ver")}</Text>}
@@ -137,6 +139,7 @@ export function WeeklyVoteButton({ storyId, authorId, status }: Props) {
         <Text style={[styles.btnText, { color: colors.primary }]}>{t("Bu hikayeye oy ver")}</Text>
       </TouchableOpacity>
     </>)}
+    {!!mine && <WeeklyExtraVote storyId={storyId} />}
   </>);
 }
 

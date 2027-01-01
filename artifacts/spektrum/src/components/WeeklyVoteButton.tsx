@@ -5,6 +5,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useLocale } from "@/contexts/LocaleContext";
 import { castWeeklyVote, getMyWeeklyVote, type WeeklyVoteStatus } from "@/lib/weekly-voting";
 
+import { WeeklyExtraVote } from "./WeeklyExtraVote";
+
 interface Props { storyId: string; authorId: string; status: string }
 
 export function WeeklyVoteButton({ storyId, authorId, status }: Props) {
@@ -89,7 +91,7 @@ export function WeeklyVoteButton({ storyId, authorId, status }: Props) {
 
   if (!uid) return (
     <div className={box} data-testid="weekly-vote-signed-out">{title}
-      <p className="text-muted-foreground mb-2">{t("Her hafta yayımlanmış tek bir hikayeye oy verebilirsin.")}</p>
+      <p className="text-muted-foreground mb-2">{t("Her hafta bir ücretsiz oy hakkın var.")}</p>
       <Link href="/auth" className="text-primary underline underline-offset-2" data-testid="link-weekly-signin">{t("Oy vermek için giriş yap")}</Link>
     </div>
   );
@@ -129,7 +131,7 @@ export function WeeklyVoteButton({ storyId, authorId, status }: Props) {
         </p>
       ) : confirming ? (
         <div>
-          <p className="text-muted-foreground mb-3">{t("Haftada yalnızca bir oy hakkın var ve verdikten sonra geri alınamaz ya da değiştirilemez. Bu hikayeye oy vermek istiyor musun?")}</p>
+          <p className="text-muted-foreground mb-3">{t("Haftada bir ücretsiz oy hakkın var ve verdikten sonra geri alınamaz ya da değiştirilemez. Bu hikayeye oy vermek istiyor musun?")}</p>
           <div className="flex gap-2">
             <button onClick={confirm} disabled={pending} className="px-4 py-2 rounded-lg bg-primary text-primary-foreground font-medium disabled:opacity-60" data-testid="button-weekly-confirm">
               {pending ? t("Kaydediliyor…") : t("Evet, oyumu ver")}
@@ -143,6 +145,7 @@ export function WeeklyVoteButton({ storyId, authorId, status }: Props) {
           <button onClick={() => setConfirming(true)} className="px-4 py-2 rounded-lg border border-primary/40 text-primary font-medium hover:bg-primary/10" data-testid="button-weekly-vote">{t("Bu hikayeye oy ver")}</button>
         </div>
       )}
+      {mine && <WeeklyExtraVote storyId={storyId} />}
     </div>
   );
 }

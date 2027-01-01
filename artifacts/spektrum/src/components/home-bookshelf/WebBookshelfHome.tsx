@@ -98,7 +98,12 @@ export default function WebBookshelfHome() {
   useEffect(() => { void loadNewest(); }, [loadNewest]);
   useEffect(() => { void loadFeatured(); void loadBoard(); }, [loadFeatured, loadBoard]);
 
-  const trending = (trendingQuery.data ?? []) as TrendingItem[];
+  const liveTrending = (trendingQuery.data ?? []) as TrendingItem[];
+  const trending: TrendingItem[] = liveTrending.length ? liveTrending : [...newest]
+    .sort((a, b) => ((b.readCount ?? 0) + (b.likeCount ?? 0) + (b.commentCount ?? 0)) - ((a.readCount ?? 0) + (a.likeCount ?? 0) + (a.commentCount ?? 0)))
+    .map(story => ({ ...story, storyId: story.id }));
+  const popularLoading = !trending.length && (trendingQuery.isLoading || newestLoading);
+  const popularError = !trending.length && trendingQuery.isError && newestError;
   const weeklyEntries = (board?.entries ?? []).slice(0, 3);
 
   return (
@@ -138,8 +143,8 @@ export default function WebBookshelfHome() {
 
         <section className="book-section" aria-labelledby="popular-heading">
           <ShelfHeading id="popular-heading" eyebrow={t("OKURLARIN SEÇİMİ")} title={t("En çok konuşulanlar")} icon={<Flame size={18} />} />
-          <ShelfState loading={trendingQuery.isLoading} error={trendingQuery.isError} empty={!trendingQuery.isLoading && !trendingQuery.isError && trending.length === 0} retry={() => void trendingQuery.refetch()} />
-          {!trendingQuery.isLoading && !trendingQuery.isError && trending.length > 0 && (
+          <ShelfState loading={popularLoading} error={popularError} empty={!popularLoading && !popularError && trending.length === 0} retry={() => { void trendingQuery.refetch(); void loadNewest(); }} />
+          {trending.length > 0 && (
             <div className="bookshelf-row popular-row">{trending.slice(0, 8).map((story, i) => (
               <Link key={story.storyId} href={`/story/${story.storyId}`} className="shelf-book" aria-label={`${story.title} — ${story.authorName}, ${t("Hikâyeyi aç")}`}>
                 <div className="shelf-book-cover"><AudioBadge storyId={story.storyId} /><Cover src={story.coverUrl} title={story.title} /><span className="popular-rank">0{i + 1}</span></div>
@@ -176,6 +181,21 @@ export default function WebBookshelfHome() {
           <div className="genre-list">{GENRES.map(genre => <Link key={genre} href={`/discover?genre=${encodeURIComponent(genre)}`}>{translateGenre(locale, genre)}<ChevronRight size={13} /></Link>)}</div>
         </section>
       </main>
+      <style>{`
+        .bookshop-home{background:#24160f!important;--ink:#f2dfb9!important;--muted:#c5aa7c!important;color:#f2dfb9!important;border-inline:12px ridge #69432a;box-shadow:inset 0 0 45px #100b08;min-height:100dvh}
+        .bookshop-home .bookshop-topline{border-color:#795330}.bookshop-home .topline-brand,.bookshop-home .write-link{color:#e6bd72!important}
+        .bookshop-home .bookshop-intro{display:block;min-height:0;margin:14px 0 18px;padding:10px 0;background:none;border:0;box-shadow:none}.bookshop-home .intro-art,.bookshop-home .intro-copy p,.bookshop-home .intro-kicker{display:none}.bookshop-home .intro-copy{display:flex;align-items:center;justify-content:space-between;gap:14px}.bookshop-home .intro-copy h1{font-size:clamp(23px,3vw,36px);margin:0;color:#f2dfb9}.bookshop-home .intro-cta{margin:0;background:#684628;color:#f8e1ad!important;flex-shrink:0}
+        .bookshop-home .book-section,.bookshop-home .weekly-shelf{margin:18px 0 30px;padding:24px 22px 18px;border:1px solid #865630;border-top:7px ridge #80502c;background:radial-gradient(ellipse at 50% 0%,#c284333d,transparent 60%),repeating-linear-gradient(93deg,#352116 0px,#2e1c13 5px,#382218 10px,#302016 70px);box-shadow:inset 12px 0 19px #140c09a6,inset -12px 0 19px #140c09a6,inset 0 11px 18px #ffac3840,0 12px 14px #100905}
+        .bookshop-home .book-section:before,.bookshop-home .weekly-shelf:before{content:"";display:block;height:3px;background:#ffd28a;box-shadow:0 4px 19px 5px #e9a03e70;margin:-20px 15% 22px;border-radius:50%}
+        .bookshop-home .shelf-heading h2,.bookshop-home .weekly-heading h2,.bookshop-home .genre-head h2{color:#eac886;font-family:Georgia,serif}.bookshop-home .shelf-heading p,.bookshop-home .book-genre,.bookshop-home .weekly-heading>div>span,.bookshop-home .genre-head>div>span{color:#d8b270}.bookshop-home .shelf-heading-mark{background:#49301d;border-color:#977040;color:#f0c777}
+        .bookshop-home .shelf-book{width:clamp(154px,18vw,205px)}.bookshop-home .shelf-book-cover,.bookshop-home .popular-row .shelf-book-cover{height:clamp(218px,25vw,285px);border:1px solid #be914a55;box-shadow:6px 9px 12px #100906bf}.bookshop-home .shelf-book-copy h3{color:#f1ddb7}.bookshop-home .shelf-book-copy p{color:#cbb18a}.bookshop-home .book-cover{background:linear-gradient(95deg,#251c19,#513c2b,#302219);color:#d8b875}
+        .bookshop-home .wood-ledge{height:23px;margin:0 -22px -19px;background:repeating-linear-gradient(2deg,#674125 0px,#835332 3px,#57351f 5px,#75472b 8px);border-top:3px solid #bc8650;border-bottom:6px solid #321b10;box-shadow:0 10px 14px #110905,inset 0 3px 3px #e4ae6455}
+        .bookshop-home .shelf-skeleton{background:linear-gradient(90deg,#392820,#57402a 10%,#32251b 16%,#493322);border:1px solid #b68c4844;box-shadow:4px 5px 9px #120a05;min-width:154px;height:230px}
+        .bookshop-home .shelf-message,.bookshop-home .weekly-state{background:#2d1e15;border-color:#80613d;color:#d4bc96}.bookshop-home .shelf-message a,.bookshop-home .shelf-message button,.bookshop-home .weekly-state button{color:#f2cc83}
+        .bookshop-home .weekly-heading p,.bookshop-home .weekly-date{color:#cbb18a}.bookshop-home .weekly-podium{gap:22px}.bookshop-home .podium-entry a{flex-direction:column;position:relative;background:none;border:0;padding:8px 0 18px;min-height:280px}.bookshop-home .podium-cover{width:145px;height:205px;box-shadow:5px 7px 10px #100905}.bookshop-home .podium-number{position:absolute;top:0;left:8%;z-index:2;background:#ae7c35}.bookshop-home .podium-copy{align-self:stretch;text-align:center;gap:6px}.bookshop-home .podium-copy b{color:#f2dfb9}.bookshop-home .podium-copy small,.bookshop-home .podium-copy em{color:#d6b882}.bookshop-home .weekly-date{border-top:12px ridge #80502c;padding-top:16px;margin-inline:-22px;padding-inline:22px}.bookshop-home .weekly-loading div{background:#3c2b20}.bookshop-home .genre-list a{background:#432b1d;border-color:#7f5c36;color:#e2c99f}.bookshop-home .genre-head>a{color:#e3bd78}
+        .bookshop-home a:focus-visible,.bookshop-home button:focus-visible{outline:2px solid #ffd493;outline-offset:4px}
+        @media(max-width:700px){.bookshop-home{border-inline-width:7px;padding-inline:12px!important}.bookshop-home .book-section,.bookshop-home .weekly-shelf{padding-inline:14px}.bookshop-home .wood-ledge{margin-inline:-14px}.bookshop-home .intro-copy h1{font-size:24px}.bookshop-home .intro-cta{font-size:10px;padding:10px}.bookshop-home .shelf-book{width:150px}.bookshop-home .shelf-book-cover,.bookshop-home .popular-row .shelf-book-cover{height:215px}.bookshop-home .weekly-podium{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.bookshop-home .podium-cover{width:100%;height:130px}.bookshop-home .podium-entry a{min-height:215px}.bookshop-home .podium-number{left:0;width:24px;height:24px}.bookshop-home .podium-copy b{font-size:12px}.bookshop-home .weekly-date{margin-inline:-14px}.bookshop-home .weekly-heading h2{font-size:23px}}
+      `}</style>
       <style>{`
         .bookshop-home{--paper:#f2eadc;--paper2:#e8ddca;--ink:#30291f;--muted:#796e5e;--wood:#65452f;--wood2:#8a6240;--gold:#b27b39;max-width:1240px;margin:auto;padding:22px clamp(16px,4vw,48px) 84px;color:var(--ink)}
         .bookshop-home a{color:inherit;text-decoration:none}.bookshop-topline{display:flex;justify-content:space-between;align-items:center;padding:4px 0 17px;border-bottom:1px solid #cfc0aa}.topline-brand{font-size:11px;letter-spacing:.16em;font-weight:700;color:#77644c}.topline-brand i{color:#b8803e;margin:0 7px}.write-link{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:#79502a!important}

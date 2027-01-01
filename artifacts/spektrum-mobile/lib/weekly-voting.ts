@@ -14,7 +14,9 @@ export interface WeeklyLeaderboard {
   entries: { storyId: string; title: string; authorName: string; coverUrl: string; votes: number; rank: number }[];
 }
 
-async function request<T>(path: string, authenticated = false, storyId?: string): Promise<T> {
+export interface WeeklyVoteDetails { paidVotes: number; balance: number; voteCost: number }
+
+async function request<T>(path: string, authenticated = false, storyId?: string, extra?: Record<string, string>): Promise<T> {
   const base = (process.env.EXPO_PUBLIC_API_BASE ?? "").replace(/\/+$/, "");
   if (!base && Platform.OS !== "web") throw new Error("Oylama sunucusu adresi bu sürümde yapılandırılmamış.");
   const headers: Record<string, string> = { "Content-Type": "application/json" };
@@ -28,7 +30,7 @@ async function request<T>(path: string, authenticated = false, storyId?: string)
     const response = await fetch(`${base}/api/weekly-votes${path}`, {
       method: storyId === undefined ? "GET" : "POST",
       headers, signal: controller.signal,
-      ...(storyId === undefined ? {} : { body: JSON.stringify({ storyId }) }),
+      ...(storyId === undefined ? {} : { body: JSON.stringify({ storyId, ...extra }) }),
     });
     if (!response.headers.get("content-type")?.includes("application/json")) {
       throw new Error("Oylama servisi geçerli yanıt vermedi. Lütfen daha sonra tekrar dene.");
@@ -48,3 +50,6 @@ async function request<T>(path: string, authenticated = false, storyId?: string)
 export const getWeeklyLeaderboard = () => request<WeeklyLeaderboard>("");
 export const getMyWeeklyVote = () => request<WeeklyVoteStatus>("/me", true);
 export const castWeeklyVote = (storyId: string) => request<WeeklyVoteStatus>("", true, storyId);
+export const getMyWeeklyVoteDetails = () => request<WeeklyVoteDetails>("/me/details", true);
+export const castPaidWeeklyVote = (storyId: string, requestId: string) =>
+  request<WeeklyVoteDetails>("/paid", true, storyId, { requestId });

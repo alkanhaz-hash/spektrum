@@ -145,6 +145,7 @@ export async function recordPaidWeeklyVote(
       db.doc(`users/${uid}`), db.doc(`stories/${storyId}`), voteRef, tally, totalRef, walletRef, revenueRef,
     );
     active(profile.data());
+    if (isBlocked(profile.data())) throw new VotingError(403, "INACTIVE_ACCOUNT", "Bu hesapla oy kullanılamaz.");
     if (!eligibleStory(story.data())) {
       throw new VotingError(403, "STORY_UNAVAILABLE", "Yalnızca yayındaki hikâyelere oy verebilirsin.");
     }
@@ -427,9 +428,10 @@ async function settleOneWeeklyPrize(
 export async function settleDueWeeklyVoteRewards(db: Firestore, at = new Date()) {
   const now = Timestamp.fromDate(at);
   const due = await db.collection("weeklyVoteRevenue")
-    .where("endsAt", "<=", now).orderBy("endsAt").limit(25).get();
+    .where("endsAt", "<=", now).orderBy("endsAt", "desc").limit(12).get();
   let settled = 0;
   for (const revenue of due.docs) {
+    if (revenue.data().settledAt) continue;
     const weekId = revenue.id;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(weekId)) continue;
     const entries = await getStandingEntries(db, weekId);
@@ -439,7 +441,8 @@ export async function settleDueWeeklyVoteRewards(db: Firestore, at = new Date())
 }
 
 export async function getWeeklyStandings(db: Firestore, at = new Date()) {
-  await settleDueWeeklyVoteRewards(db, at);
+  // A failed payout is retried on the next request and must not hide the public leaderboard.
+  await settleDueWeeklyVoteRewards(db, at).catch(error => console.error("Weekly prize settlement failed", error));
   const week = getVotingWeek(at);
   const entries = await getStandingEntries(db, week.weekId);
   return {

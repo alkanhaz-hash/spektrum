@@ -25,6 +25,7 @@ import {
   UserStatus,
 } from "@/lib/firestore-service";
 import { uploadStatusImage } from "@/lib/storage-service";
+import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
 
 const TEXT_COLORS = [
   "#A07FE6", "#E6A545", "#ec4899", "#10b981",
@@ -113,7 +114,6 @@ export default function MobileStatusBar() {
   const [createBg, setCreateBg] = useState(TEXT_COLORS[0]);
   const [createImageUri, setCreateImageUri] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [createImageDataUrl, setCreateImageDataUrl] = useState<string | null>(null);
   const [followingIds, setFollowingIds] = useState<Set<string>>(new Set());
 
   const load = useCallback(async () => {
@@ -238,15 +238,9 @@ export default function MobileStatusBar() {
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
       quality: 0.55,
-      base64: true,
     });
     if (!result.canceled && result.assets[0]) {
       setCreateImageUri(result.assets[0].uri);
-      setCreateImageDataUrl(
-        result.assets[0].base64
-          ? `data:${result.assets[0].mimeType ?? "image/jpeg"};base64,${result.assets[0].base64}`
-          : null
-      );
       setCreateType("image");
     }
   };
@@ -264,10 +258,14 @@ export default function MobileStatusBar() {
           mediaUrl = await uploadStatusImage(user.uid, createImageUri);
         } catch (uploadError) {
           console.warn("[MobileStatusBar] Storage yüklemesi başarısız, yerel görsel verisi kullanılıyor:", uploadError);
-          if (!createImageDataUrl || createImageDataUrl.length > 850_000) {
+          // Telefon fotoğrafları büyük olduğundan yedek kopya küçültülerek hazırlanır.
+          const small = await manipulateAsync(createImageUri, [{ resize: { width: 720 } }], {
+            compress: 0.6, format: SaveFormat.JPEG, base64: true,
+          });
+          if (!small.base64 || small.base64.length > 840_000) {
             throw new Error("Fotoğraf yüklenemedi. Daha küçük bir fotoğraf seç.");
           }
-          mediaUrl = createImageDataUrl;
+          mediaUrl = `data:image/jpeg;base64,${small.base64}`;
         }
       }
       await createStatus(user.uid, {
@@ -280,7 +278,6 @@ export default function MobileStatusBar() {
       });
       setCreateText("");
       setCreateImageUri(null);
-      setCreateImageDataUrl(null);
       setCreateBg(TEXT_COLORS[0]);
       setCreateType("text");
       setShowCreate(false);
