@@ -74,6 +74,9 @@ export function createChapterPublishRouter(services = { auth: adminAuth, db: adm
         tx.update(storyRef, {
           ...(status === "published" ? { status: "published" } : {}),
           updatedAt: FieldValue.serverTimestamp(),
+          ...(status === "published" && story.status !== "published" && story.status !== "completed" && !story.publishedAt
+            ? { publishedAt: FieldValue.serverTimestamp() }
+            : {}),
           ...(!chapterSnap.exists ? { chapterCount: FieldValue.increment(1) } : {}),
         });
         return { denied: false as const, ...moderation };

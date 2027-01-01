@@ -14,6 +14,7 @@ export type Me = {
 };
 export type AuthorPanel = {
   wallet: Wallet; totalReads: number;
+  referrals: { code: string; referredUsers: number; approvedAuthors: number; commissionPercent: number; commissionJetons: number };
   stories: { id: string; title: string; status: string; readCount: number; chapterCount: number;
     paidChapterCount: number; paidReads: number; earned: number; boostedUntil: number | null }[];
   payouts: { id: string; jetons: number; tryAmount: number; status: string; createdAt: number }[];
@@ -52,6 +53,8 @@ export const getMe = () => call<Me>("/monetization/me");
 export const applyAsAuthor = (agreementVersion: string) =>
   call<{ authorStatus: AuthorStatus }>("/monetization/apply", { accepted: true, agreementVersion });
 export const getAuthorPanel = () => call<AuthorPanel>("/monetization/author-panel");
+export const attributeReferralCode = (code: string) =>
+  call<{ linked: boolean; alreadyLinked: boolean }>("/monetization/referrals/attribute", { code });
 export const getChapterContent = (chapterId: string) => call<ChapterContent>(`/chapters/${encodeURIComponent(chapterId)}/content`);
 export const unlockChapter = (chapterId: string, price: number) => call<{ charged: number }>("/monetization/unlock", { chapterId, price });
 export const boostStory = (storyId: string) => call<{ boostedUntil: number }>("/monetization/boost", { storyId });

@@ -1,9 +1,10 @@
 import React, { useCallback, useState } from "react";
-import { ActivityIndicator, Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, Alert, ScrollView, Share, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import { Feather } from "@expo/vector-icons";
 import { useColors } from "@/hooks/useColors";
 import { useAuth } from "@/contexts/AuthContext";
+import { getPublicShareUrl } from "@/lib/share-links";
 import { Card, Button, ScreenHeader, money } from "@/components/MoneyUi";
 import {
   applyAsAuthor, boostStory, getAuthorPanel, getMe, getMoneyConfig, requestPayout,
@@ -56,6 +57,24 @@ export default function AuthorPanelScreen() {
     [{ text: "Vazgeç", style: "cancel" }, { text: "Öne çıkar", onPress: () => void run(() => boostStory(id)) }],
   );
 
+  const shareReferral = async () => {
+    if (!panel) return;
+    const url = getPublicShareUrl(`/auth?ref=${encodeURIComponent(panel.referrals.code)}`);
+    if (!url) {
+      Alert.alert("Bağlantı hazır değil", "Davet bağlantısı için web sitesi ayarı eksik.");
+      return;
+    }
+    try {
+      await Share.share({
+        title: "SPEKTRUM yazar daveti",
+        message: `SPEKTRUM'a yazar olarak katıl: ${url}`,
+        url,
+      });
+    } catch {
+      Alert.alert("Paylaşım açılamadı", "Davet bağlantısını tekrar paylaşmayı dene.");
+    }
+  };
+
   const amount = Number(jetons) || 0;
   const payout = () => config && Alert.alert(
     "Ödeme talebi", `${money(amount)} jeton karşılığı ₺${(Math.floor(amount * config.payoutTryPerJeton * 100) / 100).toFixed(2)} için talep açılsın mı?`,
@@ -106,6 +125,13 @@ export default function AuthorPanelScreen() {
               <Text style={[text, { fontSize: 28 }]}>{money(panel.wallet.earned)} jeton</Text>
               <Text style={muted}>≈ ₺{(panel.wallet.earned * config.payoutTryPerJeton).toFixed(2)} (1 jeton = ₺{config.payoutTryPerJeton.toFixed(2)}) · Okuma kazancının %{config.authorSharePercent}'i senin.</Text>
               <Button label="Jetonlarım ve paketler" outline onPress={() => router.push("/jetonlar")} />
+            </Card>
+            <Card>
+              <Text style={text}>Yazar davet bağlantın</Text>
+              <Text style={muted}>Davet ettiğin yazar kazandıkça kazancının %{panel.referrals.commissionPercent}'i sana komisyon olarak verilir; yazarın payından kesilmez.</Text>
+              <Text selectable style={[muted, { color: colors.primary }]}>{getPublicShareUrl(`/auth?ref=${encodeURIComponent(panel.referrals.code)}`) ?? panel.referrals.code}</Text>
+              <Text style={muted}>{panel.referrals.referredUsers} kayıt · {panel.referrals.approvedAuthors} onaylı yazar · {panel.referrals.commissionJetons.toLocaleString("tr-TR", { maximumFractionDigits: 2 })} jeton referans kazancı</Text>
+              <Button label="Davet bağlantısını paylaş" outline onPress={() => void shareReferral()} />
             </Card>
             <Text style={[text, { fontSize: 17 }]}>Hikâyelerim</Text>
             {!panel.stories.length && <Text style={muted}>Henüz hikâyen yok. Yaz sekmesinden başlayabilirsin.</Text>}

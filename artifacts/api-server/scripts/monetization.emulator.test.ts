@@ -53,6 +53,17 @@ test("apply, approve, sell, unlock, boost and cash out", async () => {
   const version = config.agreementVersion;
   assert.equal((await call("writer", "/monetization/apply", { accepted: true, agreementVersion: version })).data.authorStatus, "pending");
 
+  await f.db.doc(`authorAccounts/${f.accounts.other.uid}`).set({ status: "approved" });
+  const referrerPanel = (await call("other", "/monetization/author-panel")).data;
+  const referralCode = referrerPanel.referrals.code;
+  assert.match(referralCode, /^[A-Z0-9_-]{8,32}$/);
+  assert.equal((await call("other", "/monetization/referrals/attribute", { code: referralCode })).status, 400,
+    "authors cannot refer themselves");
+  const linkedReferral = await call("writer", "/monetization/referrals/attribute", { code: referralCode });
+  assert.equal(linkedReferral.status, 200);
+  assert.equal((await call("writer", "/monetization/referrals/attribute", { code: referralCode })).data.alreadyLinked, true,
+    "attribution retries are idempotent");
+
   assert.equal((await call("reader", "/monetization/admin/queue")).status, 403);
   assert.equal((await call("reader", `/monetization/admin/applications/${author}`, { action: "approve" })).status, 403);
   await f.db.doc(`users/${f.accounts.other.uid}`).update({ role: "moderator" });
@@ -62,8 +73,11 @@ test("apply, approve, sell, unlock, boost and cash out", async () => {
   assert.equal((await call("other", `/monetization/admin/applications/${author}`, { action: "approve" })).status, 200);
   assert.equal((await call("other", `/monetization/admin/applications/${author}`, { action: "reject" })).status, 409);
 
+  await f.db.doc(`stories/${storyId}`).update({ status: "draft" });
   const published = await call("writer", "/chapters/publish", paid);
   assert.equal(published.status, 200, JSON.stringify(published.data));
+  assert.ok((await f.db.doc(`stories/${storyId}`).get()).data()?.publishedAt,
+    "the server records the first automatic publication timestamp");
   const chapterId = published.data.chapterId;
   const visible = (await f.db.doc(`chapters/${chapterId}`).get()).data();
   assert.ok(!visible.content.includes("kelime100"), "the public document must only hold the preview");
@@ -85,6 +99,12 @@ test("apply, approve, sell, unlock, boost and cash out", async () => {
   assert.deepEqual(results.map(r => r.data.charged).sort(), [0, 0, 10], "parallel taps charge exactly once");
   assert.equal((await f.db.doc(`wallets/${reader}`).get()).data().purchased, 0);
   assert.equal((await f.db.doc(`wallets/${author}`).get()).data().earned, 8, "80% goes to the author");
+  assert.equal((await f.db.doc(`wallets/${f.accounts.other.uid}`).get()).data().earned, 0.4,
+    "the referrer receives 5% of the author's credited earnings");
+  const updatedReferrerPanel = (await call("other", "/monetization/author-panel")).data;
+  assert.equal(updatedReferrerPanel.referrals.referredUsers, 1);
+  assert.equal(updatedReferrerPanel.referrals.approvedAuthors, 1);
+  assert.equal(updatedReferrerPanel.referrals.commissionJetons, 0.4);
   assert.equal((await call("reader", `/chapters/${chapterId}/content`)).data.content, text);
 
   assert.equal((await call("writer", "/monetization/boost", { storyId })).status, 402);

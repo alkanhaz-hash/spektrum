@@ -8,6 +8,7 @@ export const BOOST_DAYS = 7;
 export const MIN_PAYOUT_JETONS = 500;
 export const MIN_PAID_WORDS = 100;
 export const MIN_PAYOUT_AGE = 18;
+export const AUTHOR_REFERRAL_COMMISSION_PERCENT = 5;
 
 /** Google Play product id -> jetons credited. Prices live in Play / RevenueCat. */
 export const JETON_PRODUCTS: Record<string, number> = {

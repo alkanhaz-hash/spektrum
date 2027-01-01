@@ -20,6 +20,7 @@ import {
   Timestamp,
   getCountFromServer,
   runTransaction,
+  writeBatch,
 } from "firebase/firestore";
 import { auth, db } from "./firebase";
 import { getImportFingerprint, importSourceId, validateImportPreview, type BookImportPreview } from "./book-import";
@@ -47,6 +48,7 @@ export interface Story {
   likeCount: number;
   commentCount: number;
   status: "published" | "draft" | "completed";
+  publishedAt?: Timestamp | null;
   importState?: "prepared" | "pending" | "complete";
   createdAt: Timestamp;
   updatedAt: Timestamp;
@@ -186,7 +188,9 @@ export interface TalentPortfolio {
 // ─── STORIES ─────────────────────────────────────────────────────────────────
 
 export async function createStory(data: Omit<Story, "id" | "createdAt" | "updatedAt" | "readCount" | "likeCount" | "commentCount" | "chapterCount">) {
-  const ref = await addDoc(collection(db, "stories"), {
+  const storyRef = doc(collection(db, "stories"));
+  const batch = writeBatch(db);
+  batch.set(storyRef, {
     ...data,
     contentLanguage: data.contentLanguage ?? "tr",
     readCount: 0,
@@ -196,9 +200,24 @@ export async function createStory(data: Omit<Story, "id" | "createdAt" | "update
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
-  // Yazar belgesindeki hikaye sayacını artır
-  await updateDoc(doc(db, "users", data.authorId), { storyCount: increment(1) });
-  return ref.id;
+  batch.update(doc(db, "users", data.authorId), { storyCount: increment(1) });
+  await batch.commit();
+  return storyRef.id;
+}
+
+export async function publishStory(id: string): Promise<void> {
+  const storyRef = doc(db, "stories", id);
+  await runTransaction(db, async (transaction) => {
+    const snapshot = await transaction.get(storyRef);
+    if (!snapshot.exists()) throw new Error("Hikâye bulunamadı.");
+    const story = snapshot.data();
+    const isAlreadyPublic = story.status === "published" || story.status === "completed";
+    transaction.update(storyRef, {
+      status: "published",
+      updatedAt: serverTimestamp(),
+      ...(!isAlreadyPublic && !story.publishedAt ? { publishedAt: serverTimestamp() } : {}),
+    });
+  });
 }
 
 /**

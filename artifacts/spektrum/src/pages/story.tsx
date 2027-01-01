@@ -261,6 +261,11 @@ export default function StoryPage() {
                 <User className="w-4 h-4" /> {story.authorName}
               </span>
             </Link>
+            <p className="text-xs text-muted-foreground -mt-3 mb-4">
+              {story.publishedAt?.toDate
+                ? `${t("Yayınlandı")} · ${story.publishedAt.toDate().toLocaleDateString(locale === "tr" ? "tr-TR" : "en-US", { day: "numeric", month: "long", year: "numeric" })}`
+                : t("Yayın tarihi kaydedilmemiş")}
+            </p>
             <p className="text-muted-foreground leading-relaxed mb-6">{story.summary}</p>
             <div className="flex flex-wrap gap-2 mb-4">
               {story.tags.map(tag => (

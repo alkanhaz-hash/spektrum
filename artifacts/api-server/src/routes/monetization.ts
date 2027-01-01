@@ -4,10 +4,11 @@ import { adminAuth, adminDb } from "../lib/firebase-admin";
 import { dispatchPushEvent } from "../lib/push-events";
 import {
   AGREEMENT_VERSION, AUTHOR_AGREEMENT, AUTHOR_SHARE_PERCENT, BOOST_COST, BOOST_DAYS, CHAPTER_PRICES,
-  JETON_PRODUCTS, MIN_PAID_WORDS, MIN_PAYOUT_JETONS, ROYALTY_PLATFORM_PERCENT, payoutRate,
+  AUTHOR_REFERRAL_COMMISSION_PERCENT, JETON_PRODUCTS, MIN_PAID_WORDS, MIN_PAYOUT_JETONS, ROYALTY_PLATFORM_PERCENT, payoutRate,
 } from "../lib/monetization-config";
 import {
-  MoneyError, applyAsAuthor, authorStatus, boostStory, creditPurchase, decideApplication, decidePayout,
+  MoneyError, applyAsAuthor, attributeAuthorReferral, authorStatus, boostStory, creditPurchase, decideApplication, decidePayout,
+  ensureAuthorReferralCode,
   isBlocked, isStaff, requestPayout, unlockChapter, unlockId, validId, walletOf,
 } from "../lib/monetization";
 
@@ -83,6 +84,11 @@ export function createMonetizationRouter(services: {
     return { authorStatus: await applyAsAuthor(services.db(), uid, req.body.agreementVersion) };
   }));
 
+  router.post("/monetization/referrals/attribute", handle(async req => {
+    const { uid } = await identify(req);
+    return attributeAuthorReferral(services.db(), uid, req.body?.code);
+  }));
+
   router.get("/monetization/author-panel", handle(async req => {
     const { uid } = await identify(req);
     const db = services.db();
@@ -95,6 +101,17 @@ export function createMonetizationRouter(services: {
       db.collection("payoutRequests").where("uid", "==", uid).get(),
       db.collection("storyBoosts").where("authorUid", "==", uid).get(),
     ]);
+    const [referralCode, referredUsers] = await Promise.all([
+      ensureAuthorReferralCode(db, uid),
+      db.collection("authorReferralAttributions").where("referrerUid", "==", uid).get(),
+    ]);
+    const referredAuthorAccounts = await Promise.all(
+      referredUsers.docs.map(doc => db.collection("authorAccounts").doc(doc.id).get()),
+    );
+    const referralEarnings = history.docs
+      .map(doc => doc.data())
+      .filter(entry => entry.type === "referral_earn")
+      .reduce((sum, entry) => sum + Number(entry.amount ?? 0), 0);
     const earnings = history.docs.map(doc => doc.data()).filter(entry => entry.type === "earn");
     const rows = stories.docs.map(doc => {
       const story = doc.data();
@@ -112,6 +129,13 @@ export function createMonetizationRouter(services: {
       wallet: walletOf(wallet.data()),
       totalReads: rows.reduce((sum, row) => sum + row.readCount, 0),
       stories: rows,
+      referrals: {
+        code: referralCode,
+        referredUsers: referredUsers.size,
+        approvedAuthors: referredAuthorAccounts.filter(doc => doc.data()?.status === "approved").length,
+        commissionPercent: AUTHOR_REFERRAL_COMMISSION_PERCENT,
+        commissionJetons: Math.round(referralEarnings * 100) / 100,
+      },
       payouts: payouts.docs.map(doc => {
         const value = doc.data();
         return { id: doc.id, jetons: value.jetons, tryAmount: value.tryAmount, status: value.status, createdAt: millis(value.createdAt) };

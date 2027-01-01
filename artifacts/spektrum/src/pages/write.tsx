@@ -76,6 +76,7 @@ export default function WritePage() {
   const onSubmit = async (data: FormData) => {
     if (!user || !profile) return;
     setSaving(true);
+    let createdStoryId: string | null = null;
     try {
       const tags = data.tags ? data.tags.split(",").map(t => t.trim()).filter(Boolean) : [];
 
@@ -116,6 +117,7 @@ export default function WritePage() {
           coverUrl: "",
           status: "draft",
         });
+        createdStoryId = newId;
         if (coverFile) {
           const coverUrl = await uploadStoryCover(user.uid, newId, coverFile);
           await updateStory(newId, { coverUrl });
@@ -125,10 +127,23 @@ export default function WritePage() {
       }
     } catch (err: unknown) {
       const code = (err as { code?: string })?.code;
-      const msg = (err as { message?: string })?.message;
+      if (createdStoryId) {
+        toast({
+          title: "Hikaye oluşturuldu",
+          description: "Kapak yüklenemedi. Hikayen kaydedildi; kapağı düzenleme ekranından tekrar ekleyebilirsin.",
+          variant: "destructive",
+        });
+        setLocation(`/write/${createdStoryId}`);
+        return;
+      }
+      const description = code === "permission-denied"
+        ? "Hikayeyi kaydetme izni verilmedi. Hesabını kontrol edip tekrar dene."
+        : code === "unavailable" || code === "network-request-failed"
+          ? "Bağlantı kurulamadı. İnternetini kontrol edip tekrar dene."
+          : "Hikaye kaydedilemedi. Girdiğin bilgiler korunuyor; tekrar deneyebilirsin.";
       toast({
         title: "Hikaye kaydedilemedi",
-        description: code ? `Hata: ${code}` : msg || "Bilinmeyen bir hata oluştu.",
+        description,
         variant: "destructive",
       });
     } finally {

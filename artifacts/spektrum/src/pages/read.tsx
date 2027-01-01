@@ -34,7 +34,7 @@ interface CommentThreadProps {
 function CommentThread({ paragraphIndex, paragraphAnchor, storyId: _storyId, chapterId: _chapterId, comments, onClose, onAddComment, onLike, onReport, userId }: CommentThreadProps) {
   const [text, setText] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
 
   // Anchor metin eşleşmesi öncelikli; eski yorumlar index ile eşleşir
   const threadComments = comments.filter(c =>
@@ -85,6 +85,11 @@ function CommentThread({ paragraphIndex, paragraphAnchor, storyId: _storyId, cha
                   </button>
                 )}
               </div>
+              <time className="block text-[11px] text-muted-foreground mb-1">
+                {c.createdAt?.toDate
+                  ? c.createdAt.toDate().toLocaleString(locale === "tr" ? "tr-TR" : "en-US", { dateStyle: "short", timeStyle: "short" })
+                  : ""}
+              </time>
               <p className="text-sm text-foreground/90">{c.text}</p>
               <button
                 onClick={() => onLike(c.id, !c.likedBy?.includes(userId || ""))}

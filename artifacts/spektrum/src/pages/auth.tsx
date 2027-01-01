@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { loginUser, registerUser, loginWithGoogle, getGoogleRedirectResult, resetPassword, resendVerificationEmail, logoutUser } from "@/lib/auth-service";
+import { attributeReferralCode } from "@/lib/monetization";
 import { useState, useEffect, useRef } from "react";
 import { useLocation, Link } from "wouter";
 import { useToast } from "@/hooks/use-toast";
@@ -32,6 +33,8 @@ export default function AuthPage() {
   const { locale, t } = useLocale();
   const { toast } = useToast();
   const { user, loading: authLoading } = useAuth();
+  const referralCode = new URLSearchParams(window.location.search).get("ref");
+  const referralHandled = useRef(false);
   const [loading, setLoading] = useState(false);
   const [view, setView] = useState<View>("auth");
 
@@ -41,9 +44,19 @@ export default function AuthPage() {
     if (!authLoading && user) {
       const isEmailUser = user.providerData.some(p => p.providerId === "password");
       if (isEmailUser && !user.emailVerified) return;
+      if (referralCode && !referralHandled.current) {
+        referralHandled.current = true;
+        void attributeReferralCode(referralCode).catch(() => {
+          toast({
+            title: "Davet kaydı tamamlanamadı",
+            description: "Hesabın açıldı. Referans kodunun bağlanması için yazarla iletişime geç.",
+            variant: "destructive",
+          });
+        });
+      }
       setLocation("/");
     }
-  }, [user, authLoading]);
+  }, [user, authLoading, referralCode, setLocation, toast]);
 
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
@@ -142,6 +155,17 @@ export default function AuthPage() {
         termsAccepted,
         kvkkAcknowledged: kvkkAccepted,
       });
+      if (referralCode) {
+        try {
+          await attributeReferralCode(referralCode);
+        } catch {
+          toast({
+            title: "Kayıt başarılı, davet kaydı tamamlanamadı",
+            description: "Hesabın açıldı. Referans kodunun bağlanması için yazarla iletişime geç.",
+            variant: "destructive",
+          });
+        }
+      }
       setView("verify-email");
     } catch (err: any) {
       const msg = err.code === "auth/email-already-in-use"

@@ -13,9 +13,10 @@ import {
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { Feather } from "@expo/vector-icons";
 import { loginUser, registerUser, resetPassword } from "@/lib/auth-service";
+import { attributeReferralCode } from "@/lib/monetization";
 import { googleSignInError, signInWithGoogle } from "@/lib/google-sign-in";
 import { useColors } from "@/hooks/useColors";
 import { useLocale } from "@/contexts/LocaleContext";
@@ -27,6 +28,8 @@ type Tab = "login" | "register" | "forgot";
 const GENDERS = ["Kadın", "Erkek", "Belirtmek istemiyorum"];
 
 export default function AuthScreen() {
+  const params = useLocalSearchParams<{ ref?: string | string[] }>();
+  const referralCode = Array.isArray(params.ref) ? params.ref[0] : params.ref;
   const colors = useColors();
   const { locale, t } = useLocale();
   const insets = useSafeAreaInsets();
@@ -114,9 +117,17 @@ export default function AuthScreen() {
         termsAccepted,
         kvkkAcknowledged,
       });
+      let referralNotice = "";
+      if (referralCode) {
+        try {
+          await attributeReferralCode(referralCode);
+        } catch {
+          referralNotice = "\n\nDavet kaydı şu an tamamlanamadı. Referans kodu için tekrar denemek üzere yazarla iletişime geç.";
+        }
+      }
       Alert.alert(
         "Kayıt başarılı!",
-        "E-posta adresine bir doğrulama linki gönderdik. E-postanı doğruladıktan sonra giriş yapabilirsin.",
+        `E-posta adresine bir doğrulama linki gönderdik. E-postanı doğruladıktan sonra giriş yapabilirsin.${referralNotice}`,
         [{ text: "Tamam", onPress: () => router.canGoBack() ? router.back() : router.replace("/") }]
       );
     } catch (e: any) {
@@ -146,6 +157,13 @@ export default function AuthScreen() {
     setError("");
     try {
       await signInWithGoogle();
+      if (referralCode) {
+        try {
+          await attributeReferralCode(referralCode);
+        } catch {
+          setError("Giriş tamamlandı ancak davet kaydı yapılamadı. Referans kodu için yazarla iletişime geç.");
+        }
+      }
       if (router.canGoBack()) router.back();
       else router.replace("/");
     } catch (e: unknown) {

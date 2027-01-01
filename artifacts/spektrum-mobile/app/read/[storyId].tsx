@@ -69,7 +69,7 @@ function CommentSheet({
   onLikeToggled,
 }: CommentSheetProps) {
   const colors = useColors();
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const insets = useSafeAreaInsets();
   const { user, profile } = useAuth();
   const [text, setText] = useState("");
@@ -118,12 +118,12 @@ function CommentSheet({
     }
   };
 
-  function timeAgo(ts: { seconds: number }): string {
-    const diff = Math.floor(Date.now() / 1000 - (ts?.seconds ?? 0));
-    if (diff < 60) return "az önce";
-    if (diff < 3600) return `${Math.floor(diff / 60)} dk`;
-    if (diff < 86400) return `${Math.floor(diff / 3600)} sa`;
-    return `${Math.floor(diff / 86400)} gün`;
+  function formatCommentDate(ts: { seconds?: number; toDate?: () => Date } | null | undefined): string {
+    const date = ts?.toDate ? ts.toDate() : typeof ts?.seconds === "number" ? new Date(ts.seconds * 1000) : null;
+    if (!date || Number.isNaN(date.getTime())) return "";
+    return date.toLocaleString(locale === "tr" ? "tr-TR" : "en-US", {
+      day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit",
+    });
   }
 
   return (
@@ -183,7 +183,7 @@ function CommentSheet({
                 <View style={cs.commentBody}>
                   <View style={cs.commentMeta}>
                     <Text style={[cs.commentAuthor, { color: colors.foreground }]}>{c.authorName}</Text>
-                    <Text style={[cs.commentTime, { color: colors.mutedForeground }]}>{timeAgo(c.createdAt)}</Text>
+                    <Text style={[cs.commentTime, { color: colors.mutedForeground }]}>{formatCommentDate(c.createdAt)}</Text>
                   </View>
                   <Text style={[cs.commentText, { color: colors.foreground }]}>{c.text}</Text>
                   <TouchableOpacity

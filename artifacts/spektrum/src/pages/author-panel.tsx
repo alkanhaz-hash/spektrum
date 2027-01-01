@@ -25,6 +25,7 @@ export default function AuthorPanelPage() {
   const [fullName, setFullName] = useState("");
   const [iban, setIban] = useState("");
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
+  const [referralCopied, setReferralCopied] = useState(false);
 
   const load = useCallback(async () => {
     if (!user) return;
@@ -47,6 +48,19 @@ export default function AuthorPanelPage() {
     setBusy(false);
   };
   const amount = Number(jetons) || 0;
+  const referralUrl = panel
+    ? `${window.location.origin}/auth?ref=${encodeURIComponent(panel.referrals.code)}`
+    : "";
+  const copyReferral = async () => {
+    if (!referralUrl) return;
+    try {
+      await navigator.clipboard.writeText(referralUrl);
+      setReferralCopied(true);
+      window.setTimeout(() => setReferralCopied(false), 2000);
+    } catch {
+      setError("Davet bağlantısı panoya kopyalanamadı.");
+    }
+  };
 
   return (
     <AppLayout>
@@ -85,6 +99,15 @@ export default function AuthorPanelPage() {
               <p className="text-3xl font-bold">{number(panel.wallet.earned)} jeton</p>
               <p className="text-sm text-muted-foreground">≈ ₺{(panel.wallet.earned * config.payoutTryPerJeton).toFixed(2)} (1 jeton = ₺{config.payoutTryPerJeton.toFixed(2)}) · Okuma kazancının %{config.authorSharePercent}'i senin.</p>
               <Link href="/jetonlar" className="text-primary text-sm underline">Jetonlarım</Link>
+            </div>
+            <div className={card}>
+              <p className="font-semibold">Yazar davet bağlantın</p>
+              <p className="text-sm text-muted-foreground">Davet ettiğin yazar kazandıkça kazancının %{panel.referrals.commissionPercent}'i sana komisyon olarak verilir; yazarın payından kesilmez.</p>
+              <input className={input} readOnly value={referralUrl} aria-label="Yazar davet bağlantısı" />
+              <button className={button} disabled={busy || !referralUrl} onClick={() => void copyReferral()}>
+                {referralCopied ? "Kopyalandı" : "Bağlantıyı kopyala"}
+              </button>
+              <p className="text-sm text-muted-foreground">{number(panel.referrals.referredUsers)} kayıt · {number(panel.referrals.approvedAuthors)} onaylı yazar · {panel.referrals.commissionJetons.toLocaleString("tr-TR", { maximumFractionDigits: 2 })} jeton referans kazancı</p>
             </div>
             <h2 className="font-semibold">Hikâyelerim</h2>
             {!panel.stories.length && <p className="text-sm text-muted-foreground">Henüz hikâyen yok.</p>}

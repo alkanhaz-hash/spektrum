@@ -1,7 +1,7 @@
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { FieldValue, Timestamp, type Firestore, type Transaction } from "firebase-admin/firestore";
 import {
-  AGREEMENT_VERSION, AUTHOR_SHARE_PERCENT, BOOST_COST, BOOST_DAYS, CHAPTER_PRICES,
+  AGREEMENT_VERSION, AUTHOR_REFERRAL_COMMISSION_PERCENT, AUTHOR_SHARE_PERCENT, BOOST_COST, BOOST_DAYS, CHAPTER_PRICES,
   JETON_PRODUCTS, MIN_PAYOUT_AGE, MIN_PAYOUT_JETONS, payoutRate,
 } from "./monetization-config";
 
@@ -64,6 +64,81 @@ export const unlockId = (uid: string, chapterId: string) => `${uid}_${chapterId}
 
 export async function authorStatus(db: Firestore, uid: string): Promise<"none" | "pending" | "approved" | "rejected"> {
   return (await db.collection("authorAccounts").doc(uid).get()).data()?.status ?? "none";
+}
+
+export function referralCommissionForEarnedAmount(authorEarnedJetons: number): number {
+  if (!Number.isFinite(authorEarnedJetons) || authorEarnedJetons <= 0) return 0;
+  return Math.round(authorEarnedJetons * AUTHOR_REFERRAL_COMMISSION_PERCENT) / 100;
+}
+
+export async function ensureAuthorReferralCode(db: Firestore, uid: string): Promise<string> {
+  if (await authorStatus(db, uid) !== "approved") {
+    throw new MoneyError(403, "Referans bağlantısı onaylı yazarlara açıktır.");
+  }
+  const ownerRef = db.collection("authorReferralOwners").doc(uid);
+  const existing = (await ownerRef.get()).data()?.code;
+  if (typeof existing === "string") return existing;
+
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const candidate = randomBytes(8).toString("base64url").toUpperCase();
+    const codeRef = db.collection("authorReferralCodes").doc(candidate);
+    const code = await db.runTransaction(async (tx) => {
+      const [ownerSnap, codeSnap] = await Promise.all([tx.get(ownerRef), tx.get(codeRef)]);
+      if (ownerSnap.exists) return String(ownerSnap.data()?.code ?? "");
+      if (codeSnap.exists) return "";
+      tx.create(codeRef, { uid, createdAt: FieldValue.serverTimestamp() });
+      tx.create(ownerRef, { code: candidate, createdAt: FieldValue.serverTimestamp() });
+      return candidate;
+    });
+    if (code) return code;
+  }
+  throw new MoneyError(503, "Referans bağlantısı oluşturulamadı. Tekrar dene.");
+}
+
+export async function attributeAuthorReferral(db: Firestore, referredUid: string, rawCode: unknown) {
+  if (typeof rawCode !== "string") throw new MoneyError(400, "Referans kodu geçersiz.");
+  const code = rawCode.trim().toUpperCase();
+  if (!/^[A-Z0-9_-]{8,32}$/.test(code)) throw new MoneyError(400, "Referans kodu geçersiz.");
+
+  const attributionRef = db.collection("authorReferralAttributions").doc(referredUid);
+  const codeRef = db.collection("authorReferralCodes").doc(code);
+  const walletRef = db.collection("wallets").doc(referredUid);
+  return db.runTransaction(async (tx) => {
+    const [attributionSnap, codeSnap, profileSnap, walletSnap] = await Promise.all([
+      tx.get(attributionRef), tx.get(codeRef),
+      tx.get(db.collection("users").doc(referredUid)), tx.get(walletRef),
+    ]);
+    if (attributionSnap.exists) {
+      if (attributionSnap.data()?.code === code) return { linked: true, alreadyLinked: true };
+      throw new MoneyError(409, "Bu hesap için başka bir referans zaten kayıtlı.");
+    }
+    const profile = profileSnap.data();
+    const referrerUid = codeSnap.data()?.uid;
+    if (!profile || typeof referrerUid !== "string") throw new MoneyError(404, "Referans kodu bulunamadı.");
+    if (referrerUid === referredUid) throw new MoneyError(400, "Kendi referans bağlantını kullanamazsın.");
+    const wallet = walletOf(walletSnap.data());
+    if (wallet.paidReads > 0 || wallet.lifetimeEarned > 0) {
+      throw new MoneyError(409, "Referans yalnızca ilk kazançtan önce bağlanabilir.");
+    }
+
+    const [ownerSnap, referrerProfileSnap, referrerAccountSnap] = await Promise.all([
+      tx.get(db.collection("authorReferralOwners").doc(referrerUid)),
+      tx.get(db.collection("users").doc(referrerUid)),
+      tx.get(db.collection("authorAccounts").doc(referrerUid)),
+    ]);
+    if (ownerSnap.data()?.code !== code || referrerAccountSnap.data()?.status !== "approved"
+      || isBlocked(referrerProfileSnap.data())) {
+      throw new MoneyError(409, "Bu referans bağlantısı şu anda kullanılamıyor.");
+    }
+    tx.create(attributionRef, {
+      referredUid,
+      referrerUid,
+      code,
+      createdAt: FieldValue.serverTimestamp(),
+      commissionJetons: 0,
+    });
+    return { linked: true, alreadyLinked: false };
+  });
 }
 
 export async function applyAsAuthor(db: Firestore, uid: string, version: unknown) {
@@ -143,6 +218,26 @@ export async function unlockChapter(db: Firestore, uid: string, chapterId: strin
     }
     const share = authorShare(price);
     const seller = walletOf(authorWallet.data());
+    const referralAttributionRef = db.collection("authorReferralAttributions").doc(story.authorId);
+    const referralAttributionSnap = await tx.get(referralAttributionRef);
+    const referralAttribution = referralAttributionSnap.data();
+    const referrerUid = referralAttribution?.referrerUid;
+    let referrerWalletRef: FirebaseFirestore.DocumentReference | null = null;
+    let referrerWallet = walletOf(undefined);
+    let referralCommission = 0;
+    if (typeof referrerUid === "string" && referrerUid !== uid && referrerUid !== story.authorId) {
+      const referrerWalletDoc = db.collection("wallets").doc(referrerUid);
+      const [referrerWalletSnap, referrerProfileSnap, referrerAccountSnap] = await Promise.all([
+        tx.get(referrerWalletDoc),
+        tx.get(db.collection("users").doc(referrerUid)),
+        tx.get(db.collection("authorAccounts").doc(referrerUid)),
+      ]);
+      if (referrerAccountSnap.data()?.status === "approved" && !isBlocked(referrerProfileSnap.data())) {
+        referrerWalletRef = referrerWalletDoc;
+        referrerWallet = walletOf(referrerWalletSnap.data());
+        referralCommission = referralCommissionForEarnedAmount(share);
+      }
+    }
     tx.set(buyerWalletRef, spend(walletOf(buyerWallet.data()), price), { merge: true });
     tx.set(authorWalletRef, {
       earned: seller.earned + share, lifetimeEarned: seller.lifetimeEarned + share, paidReads: seller.paidReads + 1,
@@ -154,7 +249,26 @@ export async function unlockChapter(db: Firestore, uid: string, chapterId: strin
     const common = { storyId: chapter.storyId, chapterId, title: `${story.title} — ${chapter.title}` };
     record(db, tx, { ...common, uid, type: "unlock", amount: -price });
     // The author's record deliberately carries no reader identity.
-    record(db, tx, { ...common, uid: story.authorId, type: "earn", amount: share, platformFee: price - share });
+    record(db, tx, {
+      ...common, uid: story.authorId, type: "earn", amount: share, platformFee: price - share,
+      referralCommissionJetons: referralCommission,
+    });
+    if (referrerWalletRef && referralAttributionRef && referralCommission > 0) {
+      const totalCommission = Math.round(((referralAttribution?.commissionJetons ?? 0) + referralCommission) * 100) / 100;
+      tx.set(referrerWalletRef, {
+        earned: Math.round((referrerWallet.earned + referralCommission) * 100) / 100,
+        lifetimeEarned: Math.round((referrerWallet.lifetimeEarned + referralCommission) * 100) / 100,
+      }, { merge: true });
+      tx.update(referralAttributionRef, {
+        commissionJetons: totalCommission,
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+      record(db, tx, {
+        uid: referrerUid, type: "referral_earn", amount: referralCommission,
+        title: "Yazar referans komisyonu", referredAuthorUid: story.authorId,
+        storyId: chapter.storyId, chapterId, basisJetons: share,
+      });
+    }
     return { charged: price };
   });
 }

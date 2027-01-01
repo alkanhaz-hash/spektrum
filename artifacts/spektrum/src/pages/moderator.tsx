@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useAuth } from "@/contexts/AuthContext";
 import {
-  getPendingChapters, updateChapterStatus, updateStory, getStory, getChapter,
+  getPendingChapters, updateChapterStatus, publishStory, updateStory, getStory, getChapter,
   Chapter, Story, InlineComment,
   banUser, unbanUser, searchUsersForMod, getAllUsersForMod, getUserEmailsForMod, findAdminUserByEmail, createNotification, setUserRole,
   getReports, resolveReport, Report,
@@ -63,7 +63,7 @@ function ReviewTab() {
     try {
       const item = items.find(i => i.id === chapterId);
       if (decision === "published" && item?.storyId) {
-        await updateStory(item.storyId, { status: "published" });
+        await publishStory(item.storyId);
       }
       await updateChapterStatus(chapterId, decision);
       setItems(prev => prev.filter(i => i.id !== chapterId));

@@ -18,6 +18,7 @@ import {
   arrayUnion,
   arrayRemove,
   runTransaction,
+  writeBatch,
 } from "firebase/firestore";
 import { auth, db } from "./firebase";
 import { hasStoryLike, setStoryLike } from "@workspace/story-reactions";
@@ -43,6 +44,7 @@ export interface Story {
   commentCount: number;
   likedBy?: string[];
   status: "published" | "draft" | "completed";
+  publishedAt?: Timestamp | null;
   createdAt: Timestamp;
   updatedAt: Timestamp;
 }
@@ -181,7 +183,9 @@ export async function createStory(data: {
   authorName: string;
   authorAvatar: string;
 }): Promise<string> {
-  const ref = await addDoc(collection(db, "stories"), {
+  const storyRef = doc(collection(db, "stories"));
+  const batch = writeBatch(db);
+  batch.set(storyRef, {
     ...data,
     contentLanguage: data.contentLanguage ?? "tr",
     coverUrl: "",
@@ -193,8 +197,9 @@ export async function createStory(data: {
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
-  await updateDoc(doc(db, "users", data.authorId), { storyCount: increment(1) });
-  return ref.id;
+  batch.update(doc(db, "users", data.authorId), { storyCount: increment(1) });
+  await batch.commit();
+  return storyRef.id;
 }
 
 export async function updateStory(id: string, data: Partial<Pick<Story, "title" | "summary" | "genre" | "contentLanguage" | "tags" | "coverUrl" | "status">>): Promise<void> {

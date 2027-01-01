@@ -148,6 +148,7 @@ export default function WriteScreen() {
       return;
     }
     setSaving(true);
+    let coverUploadFailed = false;
     try {
       const id = await createStory({
         title: title.trim(),
@@ -163,14 +164,32 @@ export default function WriteScreen() {
         try {
           const coverUrl = await uploadStoryCover(user.uid, id, coverUri);
           await updateStory(id, { coverUrl });
-        } catch { /* kapak yükleme hatası sessiz geçer */ }
+        } catch { coverUploadFailed = true; }
       }
       setCreating(false);
       setTitle(""); setSummary(""); setGenre(GENRES[0]); setContentLanguage(locale); setCoverUri(null);
       await loadStories();
-      router.push({ pathname: "/story-manage/[id]", params: { id } });
-    } catch {
-      Alert.alert(t("Hata"), t("Hikaye oluşturulamadı."));
+      const openStory = () => router.push({ pathname: "/story-manage/[id]", params: { id } });
+      if (coverUploadFailed) {
+        Alert.alert(
+          t("Hikaye oluşturuldu"),
+          t("Kapak yüklenemedi. Hikayen kaydedildi; kapağı yönetim ekranından tekrar ekleyebilirsin."),
+          [{ text: t("Tamam"), onPress: openStory }],
+        );
+      } else {
+        openStory();
+      }
+    } catch (error) {
+      const code = typeof error === "object" && error && "code" in error
+        ? String((error as { code?: unknown }).code ?? "")
+        : "";
+      console.error("[story-create] Failed to save story", { code });
+      const message = code.includes("permission-denied")
+        ? t("Hikâye kaydedilemedi. Hesabını kontrol edip tekrar dene.")
+        : code.includes("unavailable") || code.includes("network")
+          ? t("Bağlantı kurulamadı. İnternetini kontrol edip tekrar dene.")
+          : t("Hikâye kaydedilemedi. Bilgilerin duruyor; tekrar deneyebilirsin.");
+      Alert.alert(t("Hata"), message);
     } finally { setSaving(false); }
   };
 

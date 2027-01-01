@@ -316,6 +316,10 @@ export default function StoryDetailScreen() {
   const canSharePublicly = story.status === "published" || story.status === "completed";
   const publicStoryUrl = getPublicStoryUrl(story.id);
   const shareAddress = publicStoryUrl?.replace(/^https?:\/\//i, "") ?? "SPEKTRUM";
+  const publishedDate = story.publishedAt?.toDate?.().toLocaleDateString(
+    locale === "tr" ? "tr-TR" : "en-US",
+    { day: "numeric", month: "long", year: "numeric" },
+  );
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -365,6 +369,9 @@ export default function StoryDetailScreen() {
               {story.authorName}
             </Text>
           </TouchableOpacity>
+          <Text style={{ color: colors.mutedForeground, fontSize: 12, marginTop: 2 }}>
+            {publishedDate ? `${t("Yayınlandı")} · ${publishedDate}` : t("Yayın tarihi kaydedilmemiş")}
+          </Text>
 
           {/* İstatistikler */}
           <View style={styles.statsRow}>
