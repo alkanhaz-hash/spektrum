@@ -2,12 +2,16 @@ import React, { useCallback, useEffect, useState } from "react";
 import {
   View,
   Text,
+  TextInput,
   FlatList,
   TouchableOpacity,
   StyleSheet,
   ActivityIndicator,
   Image,
   Alert,
+  Modal,
+  KeyboardAvoidingView,
+  Platform,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLocalSearchParams, router } from "expo-router";
@@ -34,6 +38,9 @@ export default function StoryManageScreen() {
   const [story, setStory] = useState<Story | null>(null);
   const [chapters, setChapters] = useState<Chapter[]>([]);
   const [loading, setLoading] = useState(true);
+  const [editingTitle, setEditingTitle] = useState(false);
+  const [draftTitle, setDraftTitle] = useState("");
+  const [savingTitle, setSavingTitle] = useState(false);
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -56,6 +63,34 @@ export default function StoryManageScreen() {
       pathname: "/chapter-editor/[storyId]",
       params: chapterId ? { storyId: id, chapterId } : { storyId: id },
     });
+  };
+
+  const saveTitle = async () => {
+    const nextTitle = draftTitle.trim();
+    if (!story || user?.uid !== story.authorId) {
+      Alert.alert("İşlem yapılamadı", "Yalnızca kitabın yazarı kitap adını değiştirebilir.");
+      return;
+    }
+    if (!nextTitle) {
+      Alert.alert("Kitap adı gerekli", "Lütfen boş olmayan bir kitap adı yaz.");
+      return;
+    }
+    if (nextTitle.length > 120) {
+      Alert.alert("Kitap adı çok uzun", "Kitap adı en fazla 120 karakter olabilir.");
+      return;
+    }
+
+    setSavingTitle(true);
+    try {
+      await updateStory(story.id, { title: nextTitle });
+      setStory({ ...story, title: nextTitle });
+      setEditingTitle(false);
+      Alert.alert("Kaydedildi", "Kitap adı güncellendi.");
+    } catch {
+      Alert.alert("Kaydedilemedi", "Kitap adı güncellenemedi. Bağlantını kontrol edip tekrar dene.");
+    } finally {
+      setSavingTitle(false);
+    }
   };
 
   if (loading) {
@@ -102,6 +137,21 @@ export default function StoryManageScreen() {
                       {story.summary}
                     </Text>
                   ) : null}
+                  {user?.uid === story.authorId && (
+                    <TouchableOpacity
+                      style={[styles.editTitleButton, { borderColor: colors.primary }]}
+                      onPress={() => {
+                        setDraftTitle(story.title);
+                        setEditingTitle(true);
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel="Kitap adını düzenle"
+                      testID="button-edit-book-title"
+                    >
+                      <Feather name="edit-2" size={14} color={colors.primary} />
+                      <Text style={[styles.editTitleButtonText, { color: colors.primary }]}>Kitap adını düzenle</Text>
+                    </TouchableOpacity>
+                  )}
                 </View>
               </View>
             )}
@@ -207,6 +257,59 @@ export default function StoryManageScreen() {
           </View>
         }
       />
+      <Modal
+        visible={editingTitle}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => setEditingTitle(false)}
+      >
+        <KeyboardAvoidingView
+          style={[styles.titleModal, { backgroundColor: colors.background }]}
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+        >
+          <View style={[styles.titleModalHeader, { borderBottomColor: colors.border, paddingTop: Platform.OS === "android" ? insets.top + 8 : 14 }]}>
+            <TouchableOpacity
+              onPress={() => setEditingTitle(false)}
+              disabled={savingTitle}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel="Düzenlemeyi kapat"
+            >
+              <Feather name="x" size={22} color={colors.mutedForeground} />
+            </TouchableOpacity>
+            <Text style={[styles.titleModalHeading, { color: colors.foreground }]}>Kitap adını düzenle</Text>
+            <View style={{ width: 22 }} />
+          </View>
+          <View style={styles.titleModalBody}>
+            <Text style={[styles.titleModalLabel, { color: colors.mutedForeground }]}>Yeni kitap adı</Text>
+            <TextInput
+              value={draftTitle}
+              onChangeText={setDraftTitle}
+              maxLength={120}
+              autoFocus
+              returnKeyType="done"
+              onSubmitEditing={saveTitle}
+              placeholder="Kitap adını yaz"
+              placeholderTextColor={colors.mutedForeground}
+              style={[styles.titleInput, { color: colors.foreground, backgroundColor: colors.card, borderColor: colors.border }]}
+              accessibilityLabel="Yeni kitap adı"
+              testID="input-book-title"
+            />
+            <Text style={[styles.titleCounter, { color: colors.mutedForeground }]}>{draftTitle.length}/120</Text>
+          </View>
+          <View style={[styles.titleModalFooter, { borderTopColor: colors.border, paddingBottom: Math.max(insets.bottom, 12) + 8 }]}>
+            <TouchableOpacity
+              onPress={saveTitle}
+              disabled={savingTitle}
+              accessibilityRole="button"
+              testID="button-save-book-title"
+              style={[styles.saveTitleButton, { backgroundColor: colors.primary }, savingTitle && styles.disabledButton]}
+            >
+              {savingTitle ? <ActivityIndicator color="#fff" /> : <Text style={styles.saveTitleButtonText}>Kaydet</Text>}
+            </TouchableOpacity>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
     </View>
   );
 }
@@ -238,6 +341,36 @@ const styles = StyleSheet.create({
   storyTitle: { fontSize: 16, fontFamily: "Inter_700Bold", lineHeight: 22 },
   storyGenre: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 2 },
   storySummary: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 6, lineHeight: 18 },
+  editTitleButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    gap: 6,
+    marginTop: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 18,
+    borderWidth: 1,
+  },
+  editTitleButtonText: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
+  titleModal: { flex: 1 },
+  titleModalHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: 20,
+    paddingBottom: 14,
+    borderBottomWidth: 1,
+  },
+  titleModalHeading: { fontSize: 17, fontFamily: "Inter_700Bold" },
+  titleModalBody: { padding: 20, flex: 1 },
+  titleModalLabel: { fontSize: 13, fontFamily: "Inter_600SemiBold", marginBottom: 8 },
+  titleInput: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16, fontFamily: "Inter_400Regular" },
+  titleCounter: { textAlign: "right", fontSize: 11, fontFamily: "Inter_400Regular", marginTop: 6 },
+  titleModalFooter: { paddingHorizontal: 20, paddingTop: 14, borderTopWidth: 1 },
+  saveTitleButton: { alignItems: "center", justifyContent: "center", minHeight: 48, borderRadius: 14 },
+  saveTitleButtonText: { color: "#fff", fontSize: 15, fontFamily: "Inter_700Bold" },
+  disabledButton: { opacity: 0.6 },
   sectionHeader: {
     flexDirection: "row",
     alignItems: "center",
