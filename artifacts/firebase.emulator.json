@@ -2,6 +2,9 @@
   "firestore": {
     "rules": "spektrum/firestore.rules"
   },
+  "storage": {
+    "rules": "spektrum/storage.rules"
+  },
   "emulators": {
     "firestore": {
       "host": "127.0.0.1",
@@ -10,6 +13,10 @@
     "auth": {
       "host": "127.0.0.1",
       "port": 19099
+    },
+    "storage": {
+      "host": "127.0.0.1",
+      "port": 19199
     },
     "ui": {
       "enabled": false

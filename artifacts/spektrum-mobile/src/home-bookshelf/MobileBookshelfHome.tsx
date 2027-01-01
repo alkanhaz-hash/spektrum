@@ -49,7 +49,7 @@ function ShelfBooks({ stories, label, colors, locale, t }: { stories: HomeStory[
           <Cover url={story.coverUrl} title={story.title} colors={colors} style={styles.bookCover} />
           <View style={[styles.bookSpine, { backgroundColor: colors.foreground + "17" }]} />
           {label ? <View style={[styles.bookTag, { backgroundColor: colors.primary }]}><Text style={styles.bookTagText}>{label}</Text></View> : null}
-          {label === t("Popüler") && <Text style={styles.bookRank}>0{index + 1}</Text>}
+          {label === t("Popüler") && <Text style={styles.bookRank}>{String(index + 1).padStart(2, "0")}</Text>}
         </View>
         <Text style={[styles.bookGenre, { color: colors.secondary }]} numberOfLines={1}>{translateGenre(locale, story.genre)}</Text>
         <Text style={[styles.bookTitle, { color: colors.foreground }]} numberOfLines={2}>{story.title}</Text>
@@ -59,10 +59,10 @@ function ShelfBooks({ stories, label, colors, locale, t }: { stories: HomeStory[
   </ScrollView>;
 }
 
-function LoadState({ loading, error, empty, retry, colors, t }: { loading: boolean; error: boolean; empty: boolean; retry: () => void; colors: ShelfColors; t: (value: string) => string }) {
+function LoadState({ loading, error, empty, emptyMessage, retry, colors, t }: { loading: boolean; error: boolean; empty: boolean; emptyMessage?: string; retry: () => void; colors: ShelfColors; t: (value: string) => string }) {
   if (loading) return <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.booksRow} accessibilityLabel={t("Yükleniyor")}>{[0, 1, 2, 3].map(n => <View key={n} style={[styles.skeletonBook, { backgroundColor: colors.muted }]} />)}</ScrollView>;
   if (error) return <View style={[styles.stateBox, { borderColor: colors.border }]}><Text style={[styles.stateText, { color: colors.mutedForeground }]}>{t("Hikâyeler yüklenemedi.")}</Text><TouchableOpacity onPress={retry} accessibilityRole="button"><Text style={[styles.retry, { color: colors.primary }]}>{t("Tekrar dene")}</Text></TouchableOpacity></View>;
-  if (empty) return <View style={[styles.stateBox, { borderColor: colors.border }]}><Feather name="book-open" size={18} color={colors.mutedForeground} /><Text style={[styles.stateText, { color: colors.mutedForeground }]}>{t("Henüz yayınlanmış hikâye yok.")}</Text><TouchableOpacity onPress={() => router.push("/(tabs)/discover")} accessibilityRole="button"><Text style={[styles.retry, { color: colors.primary }]}>{t("Hikâyeleri keşfet")}</Text></TouchableOpacity></View>;
+  if (empty) return <View style={[styles.stateBox, { borderColor: colors.border }]}><Feather name="book-open" size={18} color={colors.mutedForeground} /><Text style={[styles.stateText, { color: colors.mutedForeground }]}>{emptyMessage ?? t("Henüz yayınlanmış hikâye yok.")}</Text><TouchableOpacity onPress={() => router.push("/(tabs)/discover")} accessibilityRole="button"><Text style={[styles.retry, { color: colors.primary }]}>{t("Hikâyeleri keşfet")}</Text></TouchableOpacity></View>;
   return null;
 }
 
@@ -146,7 +146,7 @@ export default function MobileBookshelfHome({ topInset = 0, bottomInset = 0 }: {
       <View style={styles.section}>
         <ShelfLight />
         <SectionTitle kicker={t("ÖNE ÇIKAN")} title={t("Vitrindeki hikâyeler")} icon="book-open" colors={colors} />
-        <LoadState loading={loading.featured} error={errors.featured} empty={!loading.featured && !errors.featured && featured.length === 0} retry={() => void onRetry("featured")} colors={colors} t={t} />
+        <LoadState loading={loading.featured} error={errors.featured} empty={!loading.featured && !errors.featured && featured.length === 0} emptyMessage={t("Henüz öne çıkan hikâye yok.")} retry={() => void onRetry("featured")} colors={colors} t={t} />
         {!loading.featured && !errors.featured && featured.length > 0 && <ShelfBooks stories={featured} label={t("Vitrinde")} colors={colors} locale={locale} t={t} />}
         <LinearGradient colors={["#f8ce82", "#c9864c", "#a85d38", "#d89b5b"]} style={styles.shelfEdge} />
       </View>

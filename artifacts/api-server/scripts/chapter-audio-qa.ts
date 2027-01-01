@@ -9,6 +9,7 @@ import { randomBytes } from "node:crypto";
 import { writeFile, mkdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { createChapterAudioRouter } from "../src/routes/chapter-audio";
+import { createFirebaseAudioStore } from "../src/lib/chapter-audio-storage";
 
 export async function startAudioQaServer(port = 0) {
   process.env.FIREBASE_AUTH_EMULATOR_HOST = "127.0.0.1:19099";
@@ -44,6 +45,10 @@ export async function startAudioQaServer(port = 0) {
   });
   await db.collection("chapterAudio").doc("qa_audio_chapter").delete();
   await bucket.deleteFiles({ prefix: "chapter-audio/qa-audio-author/" });
+  // The route QA exercises the R2-only upload contract without network calls or
+  // paid R2 requests; the emulator bucket stands in for the object-store API.
+  const emulatorObjectStore = createFirebaseAudioStore(() => bucket);
+  const r2ContractStore = { ...emulatorObjectStore, provider: "r2" as const };
   const tokens: Record<string, string> = {};
   for (const user of users) {
     const response = await fetch("http://127.0.0.1:19099/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo-key", {
@@ -60,7 +65,11 @@ export async function startAudioQaServer(port = 0) {
     // Test logger deliberately records neither media tickets nor auth credentials.
     (req as any).log = { error: () => {}, warn: () => {} }; next();
   });
-  http.use("/api", createChapterAudioRouter({ auth: () => auth, db: () => db, bucket: () => bucket, signingSecret: "demo-loopback-audio-signing-only" }));
+  http.use("/api", createChapterAudioRouter({
+    auth: () => auth, db: () => db, bucket: () => bucket,
+    uploadStorage: r2ContractStore,
+    signingSecret: "demo-loopback-audio-signing-only",
+  }));
   const server = http.listen(port, "127.0.0.1");
   await new Promise<void>(resolve => server.once("listening", resolve));
   const address = server.address() as { port: number };

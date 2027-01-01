@@ -44,7 +44,7 @@ async function send(version: string, body = file, extra = {}) {
   }, body });
 }
 test("real emulators: upload, ownership, private storage, range, replacement, revocation and deletion", async () => {
-  assert.deepEqual(await (await fetch(`${qa.url}${endpoint}`)).json(), { audio: null, canUpload: false });
+  assert.deepEqual(await (await fetch(`${qa.url}${endpoint}`)).json(), { audio: null, canUpload: true });
   const anonymous = await (await fetch("http://127.0.0.1:19099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo-key", {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ returnSecureToken: true }),
   })).json();
@@ -96,5 +96,5 @@ test("real emulators: upload, ownership, private storage, range, replacement, re
   assert.equal((await qa.bucket.getFiles({ prefix: "chapter-audio/qa-audio-author/" }))[0].length, 0);
   assert.equal((await fetch(`${qa.url}${second.playbackUrl}`)).status, 404);
   await qa.db.collection("chapters").doc("qa_audio_chapter").update({ status: "published" });
-  assert.deepEqual(await (await fetch(`${qa.url}${endpoint}`)).json(), { audio: null, canUpload: false });
+  assert.deepEqual(await (await fetch(`${qa.url}${endpoint}`)).json(), { audio: null, canUpload: true });
 });
