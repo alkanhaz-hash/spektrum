@@ -12,6 +12,9 @@ export const MIN_PAYOUT_JETONS = 500;
 export const MIN_PAID_WORDS = 100;
 export const MIN_PAYOUT_AGE = 18;
 export const AUTHOR_REFERRAL_COMMISSION_PERCENT = 5;
+export const WEEKLY_EXTRA_VOTE_COST = 34;
+export const WEEKLY_AUTHOR_POOL_PERCENT = 50;
+export const WEEKLY_RANK_REWARD_SPLIT = [50, 30, 20] as const;
 
 /** Google Play product id -> jetons credited. Prices live in Play / RevenueCat. */
 export const JETON_PRODUCTS: Record<string, number> = {

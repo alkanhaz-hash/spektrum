@@ -1,7 +1,14 @@
 import { Router, type Request, type Response } from "express";
 import { CastWeeklyVoteBody, CastWeeklyVoteResponse, GetMyWeeklyVoteResponse, GetWeeklyLeaderboardResponse } from "@workspace/api-zod";
 import { adminAuth, adminDb } from "../lib/firebase-admin";
-import { getWeeklyStandings, readWeeklyChoice, recordWeeklyVote, VotingError } from "../lib/weekly-voting";
+import {
+  getWeeklyStandings,
+  readWeeklyChoice,
+  readWeeklyVoteDetails,
+  recordPaidWeeklyVote,
+  recordWeeklyVote,
+  VotingError,
+} from "../lib/weekly-voting";
 
 const router = Router();
 // Bound public read costs and failed writes per instance; weekly uniqueness is database-enforced.
@@ -63,12 +70,30 @@ router.get("/weekly-votes/me", async (req, res): Promise<void> => {
     res.json(GetMyWeeklyVoteResponse.parse(await readWeeklyChoice(adminDb(), uid)));
   } catch (error) { failure(req, res, error); }
 });
+router.get("/weekly-votes/me/details", async (req, res): Promise<void> => {
+  try {
+    const uid = await caller(req);
+    res.json(await readWeeklyVoteDetails(adminDb(), uid));
+  } catch (error) { failure(req, res, error); }
+});
 router.post("/weekly-votes", async (req, res): Promise<void> => {
   try {
     const input = CastWeeklyVoteBody.strict().safeParse(req.body);
     if (!input.success) throw new VotingError(400, "INVALID_INPUT", "Yalnızca geçerli bir hikâye seçmelisin.");
     const uid = await caller(req);
     res.json(CastWeeklyVoteResponse.parse(await recordWeeklyVote(adminDb(), uid, input.data.storyId)));
+  } catch (error) { failure(req, res, error); }
+});
+router.post("/weekly-votes/paid", async (req, res): Promise<void> => {
+  try {
+    const body = req.body;
+    if (!body || typeof body !== "object" || Array.isArray(body)
+      || Object.keys(body).some(key => !["storyId", "requestId"].includes(key))
+      || typeof body.storyId !== "string" || typeof body.requestId !== "string") {
+      throw new VotingError(400, "INVALID_INPUT", "Ek oy isteği geçersiz.");
+    }
+    const uid = await caller(req);
+    res.json(await recordPaidWeeklyVote(adminDb(), uid, body.storyId, body.requestId));
   } catch (error) { failure(req, res, error); }
 });
 export default router;
