@@ -106,6 +106,7 @@ export default function MobileStatusBar() {
   const [viewedGroup, setViewedGroup] = useState<MobileStatusGroup | null>(null);
   const [viewedIndex, setViewedIndex] = useState(0);
   const [showCreate, setShowCreate] = useState(false);
+  const [loadError, setLoadError] = useState(false);
 
   const [createType, setCreateType] = useState<"text" | "image">("text");
   const [createText, setCreateText] = useState("");
@@ -119,22 +120,30 @@ export default function MobileStatusBar() {
     if (authLoading) return;
     if (!user) {
       setStatuses([]);
+      setFollowingIds(new Set());
+      setLoadError(false);
       setLoading(false);
       return;
     }
     setLoading(true);
-    try {
-      const [data, following] = await Promise.all([
-        getActiveStatuses(),
-        getFollowing(user.uid),
-      ]);
-      setStatuses(data);
-      setFollowingIds(new Set(following.map(person => person.uid)));
-    } catch (error) {
-      console.error("[MobileStatusBar] Durumlar yüklenemedi:", error);
-      setStatuses([]);
+    const [statusResult, followingResult] = await Promise.allSettled([
+      getActiveStatuses(),
+      getFollowing(user.uid),
+    ]);
+    if (statusResult.status === "fulfilled") {
+      setStatuses(statusResult.value);
+      setLoadError(false);
+    } else {
+      console.error("[MobileStatusBar] Durumlar yüklenemedi:", statusResult.reason);
+      setLoadError(true);
     }
-    finally { setLoading(false); }
+    setFollowingIds(followingResult.status === "fulfilled"
+      ? new Set(followingResult.value.map(person => person.uid))
+      : new Set());
+    if (followingResult.status === "rejected") {
+      console.warn("[MobileStatusBar] Takip listesi yüklenemedi; durumlar yine de gösterilecek.");
+    }
+    setLoading(false);
   }, [authLoading, user?.uid]);
 
   useEffect(() => { load(); }, [load]);
@@ -390,6 +399,16 @@ export default function MobileStatusBar() {
           ))}
         </ScrollView>
       </View>
+      {loadError && (
+        <View style={{ marginHorizontal: 16, marginBottom: 12, flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+          <Text accessibilityLiveRegion="polite" style={{ color: colors.mutedForeground, fontSize: 12, flex: 1 }}>
+            Durumlar yüklenemedi. Bağlantını kontrol et.
+          </Text>
+          <TouchableOpacity onPress={() => void load()} disabled={loading} accessibilityRole="button">
+            <Text style={{ color: colors.primary, fontSize: 12, fontFamily: "Inter_600SemiBold" }}>Tekrar dene</Text>
+          </TouchableOpacity>
+        </View>
+      )}
 
       {/* Durum görüntüleme modalı */}
       {viewedStatus && (

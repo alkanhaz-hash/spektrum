@@ -4,8 +4,8 @@ import { adminAuth, adminDb } from "../lib/firebase-admin";
 import { validAudioId } from "../lib/chapter-audio-core";
 import { moderateTextContent } from "./moderation";
 import { dispatchPushEvent } from "../lib/push-events";
-import { CHAPTER_PRICES, MIN_PAID_WORDS } from "../lib/monetization-config";
-import { teaserOf } from "../lib/monetization";
+import { AGREEMENT_VERSION, CHAPTER_PRICES, MIN_PAID_WORDS } from "../lib/monetization-config";
+import { assignPaidAuthorCohortPosition, teaserOf } from "../lib/monetization";
 import { stripImageMarkers } from "../lib/chapter-images";
 
 export function createChapterPublishRouter(services = { auth: adminAuth, db: adminDb }) {
@@ -37,10 +37,11 @@ export function createChapterPublishRouter(services = { auth: adminAuth, db: adm
       const storyRef = db.collection("stories").doc(storyId);
       const chapterRef = chapterId ? db.collection("chapters").doc(chapterId) : db.collection("chapters").doc();
       const paidRef = db.collection("paidChapterContent").doc(chapterRef.id);
+      const authorAccountRef = db.collection("authorAccounts").doc(uid);
       const outcome = await db.runTransaction(async tx => {
         const [profileSnap, storySnap, chapterSnap, paidSnap, authorSnap] = await Promise.all([
           tx.get(db.collection("users").doc(uid)), tx.get(storyRef), tx.get(chapterRef),
-          tx.get(paidRef), tx.get(db.collection("authorAccounts").doc(uid)),
+          tx.get(paidRef), tx.get(authorAccountRef),
         ]);
         const profile = profileSnap.data(), story = storySnap.data(), chapter = chapterSnap.data();
         if (!profile || profile.banned || profile.isBanned || profile.isFrozen || profile.accountDeletionPending
@@ -50,6 +51,9 @@ export function createChapterPublishRouter(services = { auth: adminAuth, db: adm
         // Old apps only hold the preview of a paid chapter; never let them overwrite the full text.
         if (paidSnap.exists && typeof isPaid !== "boolean") return { denied: false as const, blocked: "Bu ücretli bölümü düzenlemek için uygulamayı güncelle." };
         if (isPaid === true && authorSnap.data()?.status !== "approved") return { denied: false as const, blocked: "Ücretli bölüm için yazarlık onayı gerekli." };
+        if (isPaid === true && authorSnap.data()?.agreementVersion !== AGREEMENT_VERSION) {
+          return { denied: false as const, blocked: "Ücretli bölüm yayımlamak için güncel gelir paylaşımı sözleşmesini kabul et." };
+        }
         // The server, never the client, decides publication status.
         const storedAuthorNote = hasAuthorNote
           ? authorNote.trim()
@@ -58,6 +62,9 @@ export function createChapterPublishRouter(services = { auth: adminAuth, db: adm
         const moderation = moderateTextContent(moderationText, story.contentLanguage ?? "tr");
         if (moderation.action === "rejected") return { denied: false as const, ...moderation };
         const status = moderation.action === "approved" ? "published" : "pending_review";
+        if (status === "published" && isPaid === true && !Number.isSafeInteger(authorSnap.data()?.cohortPosition)) {
+          await assignPaidAuthorCohortPosition(db, tx, uid, authorSnap.data());
+        }
         if (isPaid === true) tx.set(paidRef, { storyId, authorUid: uid, content, authorNote: storedAuthorNote, price });
         else if (paidSnap.exists) tx.delete(paidRef);
         tx.set(chapterRef, {

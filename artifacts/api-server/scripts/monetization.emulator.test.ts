@@ -5,6 +5,8 @@ import express from "express";
 import { createFixture } from "./weekly-voting-fixture.mjs";
 import { createMonetizationRouter } from "../src/routes/monetization";
 import { createChapterPublishRouter } from "../src/routes/chapter-publish";
+import { createChapterManagementRouter } from "../src/routes/chapter-management";
+import { authorShare, authorShareInfo, referralCommissionForEarnedAmount } from "../src/lib/monetization";
 
 let f: any, server: any, base = "";
 before(async () => {
@@ -20,6 +22,7 @@ before(async () => {
   } } }));
   app.use("/api", createMonetizationRouter({ ...services, fetch: fakeStore as typeof fetch }));
   app.use("/api", createChapterPublishRouter(services));
+  app.use("/api", createChapterManagementRouter(services));
   server = app.listen(0, "127.0.0.1");
   await new Promise(resolve => server.once("listening", resolve));
   base = `http://127.0.0.1:${server.address().port}/api`;
@@ -36,6 +39,21 @@ async function call(role: string | null, path: string, body?: unknown) {
 }
 const text = Array.from({ length: 150 }, (_, i) => `kelime${i}`).join(" ");
 
+test("author revenue shares follow first paid publication and contract dates", () => {
+  const contractEffectiveAt = 1_800_000_000_000;
+  const firstAuthor = { cohortPosition: 1, contractEffectiveAt: { toMillis: () => contractEffectiveAt } };
+  assert.equal(authorShare(5, 50), 2.5);
+  assert.equal(authorShare(10, 40), 4);
+  assert.equal(authorShareInfo(firstAuthor, contractEffectiveAt + 1000).percent, 50);
+  const afterYear = authorShareInfo(firstAuthor, contractEffectiveAt + 366 * 86_400_000);
+  assert.equal(afterYear.percent, 50, "keep the last agreed rate until a new one is set");
+  assert.equal(afterYear.reviewRequired, true);
+  assert.equal(authorShareInfo({ ...firstAuthor, postYearSharePercent: 45 }, contractEffectiveAt + 366 * 86_400_000).percent, 45);
+  assert.equal(authorShareInfo({ cohortPosition: 41 }, contractEffectiveAt).percent, 40);
+  assert.equal(authorShareInfo({ ...firstAuthor, shareOverridePercent: 60 }, contractEffectiveAt).percent, 60);
+  assert.equal(referralCommissionForEarnedAmount(2.5), 0.125);
+});
+
 test("apply, approve, sell, unlock, boost and cash out", async () => {
   const author = f.accounts.writer.uid, reader = f.accounts.reader.uid;
   const storyId = f.storyId;
@@ -45,10 +63,12 @@ test("apply, approve, sell, unlock, boost and cash out", async () => {
   assert.equal((await call("writer", "/monetization/author-panel")).status, 403);
   assert.equal((await call("writer", "/monetization/apply", { accepted: false })).status, 400);
   const config = (await call(null, "/monetization/config")).data;
-  assert.match(config.agreementVersion, /-2$/, "the revised agreement must have a new version");
+  assert.match(config.agreementVersion, /-3$/, "the revised agreement must have a new version");
   const readingTerms = config.agreement.find((section: { title: string }) => section.title.startsWith("2."));
-  assert.match(readingTerms.content, /dilediği zaman değiştirebilir/);
-  assert.match(readingTerms.content, /yalnızca yürürlük tarihinden sonra/);
+  assert.match(readingTerms.content, /ilk 40/);
+  assert.match(readingTerms.content, /%50/);
+  assert.match(readingTerms.content, /%40/);
+  assert.match(readingTerms.content, /ilk ücretli bölümün yayımlanma sırasına göre/);
   assert.match(readingTerms.content, /geriye dönük değiştirilmez/);
   const version = config.agreementVersion;
   assert.equal((await call("writer", "/monetization/apply", { accepted: true, agreementVersion: version })).data.authorStatus, "pending");
@@ -82,6 +102,8 @@ test("apply, approve, sell, unlock, boost and cash out", async () => {
   const visible = (await f.db.doc(`chapters/${chapterId}`).get()).data();
   assert.ok(!visible.content.includes("kelime100"), "the public document must only hold the preview");
   assert.equal(visible.wordCount, 150);
+  assert.equal((await f.db.doc(`authorAccounts/${author}`).get()).data()?.cohortPosition, 1,
+    "first paid publication reserves cohort position one");
   assert.equal((await call("writer", "/chapters/publish", { storyId, chapterId, title: "Eski", content: visible.content })).status, 409,
     "an old app must not overwrite the full text with the preview");
 
@@ -98,14 +120,49 @@ test("apply, approve, sell, unlock, boost and cash out", async () => {
   const results = await Promise.all([1, 2, 3].map(() => call("reader", "/monetization/unlock", { chapterId, price: 10 })));
   assert.deepEqual(results.map(r => r.data.charged).sort(), [0, 0, 10], "parallel taps charge exactly once");
   assert.equal((await f.db.doc(`wallets/${reader}`).get()).data().purchased, 0);
-  assert.equal((await f.db.doc(`wallets/${author}`).get()).data().earned, 8, "80% goes to the author");
-  assert.equal((await f.db.doc(`wallets/${f.accounts.other.uid}`).get()).data().earned, 0.4,
+  assert.equal((await f.db.doc(`wallets/${author}`).get()).data().earned, 5, "first-cohort authors receive 50%");
+  assert.equal((await f.db.doc(`wallets/${f.accounts.other.uid}`).get()).data().earned, 0.25,
     "the referrer receives 5% of the author's credited earnings");
   const updatedReferrerPanel = (await call("other", "/monetization/author-panel")).data;
   assert.equal(updatedReferrerPanel.referrals.referredUsers, 1);
   assert.equal(updatedReferrerPanel.referrals.approvedAuthors, 1);
-  assert.equal(updatedReferrerPanel.referrals.commissionJetons, 0.4);
+  assert.equal(updatedReferrerPanel.referrals.commissionJetons, 0.25);
   assert.equal((await call("reader", `/chapters/${chapterId}/content`)).data.content, text);
+
+  // Seed the next contract position to test the standard 40% cohort and staff-reviewed publication.
+  await f.db.doc("monetizationSettings/paidAuthorCohort").set({ count: 40 });
+  await f.db.doc(`authorAccounts/${f.accounts.other.uid}`).set({
+    status: "approved", agreementVersion: version, acceptedAt: new Date(), contractEffectiveAt: new Date(),
+  }, { merge: true });
+  const nextStoryRef = f.db.collection("stories").doc();
+  await nextStoryRef.set({
+    authorId: f.accounts.other.uid, title: "41. yazar", status: "draft", chapterCount: 0,
+    contentLanguage: "tr", createdAt: new Date(),
+  });
+  const standardPublished = await call("other", "/chapters/publish", {
+    storyId: nextStoryRef.id, title: "Standart pay", content: text, order: 1, isPaid: true, price: 10,
+  });
+  assert.equal(standardPublished.status, 200);
+  assert.equal((await f.db.doc(`authorAccounts/${f.accounts.other.uid}`).get()).data()?.cohortPosition, 41);
+  await f.db.doc(`wallets/${reader}`).set({ purchased: 10, earned: 0 }, { merge: true });
+  assert.equal((await call("reader", "/monetization/unlock", { chapterId: standardPublished.data.chapterId, price: 10 })).status, 200);
+  assert.equal((await f.db.doc(`wallets/${f.accounts.other.uid}`).get()).data()?.earned, 4.25, "the 40% author share is added without disturbing referral earnings");
+
+  const moderationAuthor = f.accounts.unverified.uid;
+  await f.db.doc(`authorAccounts/${moderationAuthor}`).set({
+    status: "approved", agreementVersion: version, acceptedAt: new Date(), contractEffectiveAt: new Date(),
+  });
+  const moderatedStoryRef = f.db.collection("stories").doc();
+  const moderatedChapterRef = f.db.collection("chapters").doc();
+  await moderatedStoryRef.set({ authorId: moderationAuthor, title: "Moderasyon", status: "draft", chapterCount: 1, contentLanguage: "tr" });
+  await moderatedChapterRef.set({ storyId: moderatedStoryRef.id, title: "İncelemede", status: "pending_review", isPaid: true });
+  await f.db.doc(`paidChapterContent/${moderatedChapterRef.id}`).set({
+    storyId: moderatedStoryRef.id, authorUid: moderationAuthor, content: text, price: 5,
+  });
+  assert.equal((await call("other", `/chapters/${moderatedChapterRef.id}/moderate`, { decision: "published" })).status, 200);
+  assert.equal((await f.db.doc(`authorAccounts/${moderationAuthor}`).get()).data()?.cohortPosition, 42,
+    "staff approval allocates the next position for paid chapters awaiting review");
+  assert.equal((await f.db.doc(`stories/${moderatedStoryRef.id}`).get()).data()?.status, "published");
 
   assert.equal((await call("writer", "/monetization/boost", { storyId })).status, 402);
   await f.db.doc(`wallets/${author}`).update({ purchased: 150, earned: 700 });
@@ -128,8 +185,15 @@ test("apply, approve, sell, unlock, boost and cash out", async () => {
 
   assert.deepEqual((await call("other", "/monetization/admin/queue")).data.payouts, [], "moderators never see bank details");
   assert.equal((await call("other", `/monetization/admin/payouts/${first.data.id}`, { action: "paid" })).status, 403);
+  assert.equal((await call("other", `/monetization/admin/authors/${author}/share`, {
+    specialPercent: 60, reason: "Test özel anlaşma",
+  })).status, 403, "moderators cannot change an author's financial terms");
   await f.db.doc(`users/${f.accounts.other.uid}`).update({ role: "admin" });
-  assert.equal((await call("other", "/monetization/admin/queue")).data.payouts[0].tryAmount, 100);
+  assert.equal((await call("other", "/monetization/admin/queue")).data.payouts[0].tryAmount, 90);
+  assert.equal((await call("other", `/monetization/admin/authors/${author}/share`, {
+    specialPercent: 60, reason: "Yazılı özel anlaşma",
+  })).status, 200);
+  assert.equal(authorShareInfo((await f.db.doc(`authorAccounts/${author}`).get()).data()).percent, 60);
   assert.equal((await call("other", `/monetization/admin/payouts/${first.data.id}`, { action: "rejected" })).status, 200);
   assert.equal((await f.db.doc(`wallets/${author}`).get()).data().earned, 650);
 

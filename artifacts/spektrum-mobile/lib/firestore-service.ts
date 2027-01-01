@@ -601,6 +601,12 @@ export async function createStatus(
     mediaUrl?: string;
   }
 ): Promise<string> {
+  if (!auth.currentUser || auth.currentUser.uid !== uid) throw new Error("Durum paylaşmak için kendi hesabınla giriş yap.");
+  if (data.type === "text" && !data.text?.trim()) throw new Error("Durum metni boş olamaz.");
+  if (data.type === "image" && !data.mediaUrl) throw new Error("Fotoğrafı seçip tekrar dene.");
+  if (data.mediaUrl?.startsWith("data:") && data.mediaUrl.length > 850_000) {
+    throw new Error("Fotoğraf çok büyük. Daha küçük bir görsel seç.");
+  }
   const expiresAt = Timestamp.fromDate(new Date(Date.now() + 24 * 60 * 60 * 1000));
   const ref = await addDoc(collection(db, "statuses"), {
     ...data,
@@ -621,7 +627,18 @@ export async function getActiveStatuses(): Promise<UserStatus[]> {
   );
   const snap = await getDocs(q);
   return snap.docs
-    .map((d) => ({ id: d.id, ...d.data() } as UserStatus))
+    .map((d) => {
+      const value = d.data();
+      return {
+        ...value,
+        id: d.id,
+        uid: String(value.uid ?? ""),
+        displayName: String(value.displayName ?? "Kullanıcı"),
+        avatarUrl: String(value.avatarUrl ?? ""),
+        viewedBy: Array.isArray(value.viewedBy) ? value.viewedBy.filter((id): id is string => typeof id === "string") : [],
+      } as UserStatus;
+    })
+    .filter(status => !!status.uid && !!status.expiresAt?.toMillis?.() && status.expiresAt.toMillis() > now.toMillis())
     .sort((a, b) => (b.createdAt?.seconds ?? 0) - (a.createdAt?.seconds ?? 0));
 }
 

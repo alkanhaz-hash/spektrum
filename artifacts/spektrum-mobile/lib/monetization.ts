@@ -5,21 +5,34 @@ export type AuthorStatus = "none" | "pending" | "approved" | "rejected";
 export type MoneyConfig = {
   agreementVersion: string; agreement: { title: string; content: string }[];
   chapterPrices: number[]; minPaidWords: number; authorSharePercent: number;
+  earlyAuthorCohortSize: number; earlyAuthorSharePercent: number; standardAuthorSharePercent: number;
   boostCost: number; boostDays: number; minPayoutJetons: number; payoutTryPerJeton: number;
   products: Record<string, number>; purchaseKey: string | null;
 };
 export type Me = {
-  authorStatus: AuthorStatus; wallet: Wallet;
+  authorStatus: AuthorStatus; agreementVersion: string | null; needsAgreementAcceptance: boolean;
+  share: AuthorShareInfo; wallet: Wallet;
   transactions: { id: string; type: string; amount: number; title?: string; createdAt: number }[];
 };
+export type AuthorShareInfo = {
+  percent: number | null; cohortPosition: number | null; assigned: boolean; contractEffectiveAt: number;
+  firstYearEndsAt: number | null; special: boolean; reviewRequired: boolean;
+};
 export type AuthorPanel = {
-  wallet: Wallet; totalReads: number;
+  wallet: Wallet; share: AuthorShareInfo; totalReads: number; totalLikes: number; totalComments: number;
+  period: { days: 7 | 30 | 90; visitCount: number; sessionCount: number; completedCount: number;
+    completionRate: number; activeSeconds: number; truncated: boolean; paidUnlocks: number;
+    earnedJetons: number; referralEarnedJetons: number };
   referrals: { code: string; referredUsers: number; approvedAuthors: number; commissionPercent: number; commissionJetons: number };
   stories: { id: string; title: string; status: string; readCount: number; chapterCount: number;
-    paidChapterCount: number; paidReads: number; earned: number; boostedUntil: number | null }[];
+    likeCount: number; commentCount: number; paidChapterCount: number; paidReads: number;
+    earned: number; periodPaidReads: number; periodEarned: number;
+    reading: { visitCount: number; sessionCount: number; completedCount: number; completionRate: number;
+      activeSeconds: number; truncated: boolean }; boostedUntil: number | null }[];
   payouts: { id: string; jetons: number; tryAmount: number; status: string; createdAt: number }[];
 };
 export type ReviewQueue = {
+  authors: { uid: string; displayName: string; share: AuthorShareInfo; shareOverridePercent: number | null; postYearSharePercent: number | null }[];
   applications: { uid: string; displayName: string; followerCount: number; storyCount: number;
     chapterCount: number; readCount: number; likeCount: number; joinedAt: number; appliedAt: number }[];
   payouts: { id: string; uid: string; jetons: number; tryAmount: number; fullName: string; iban: string; createdAt: number }[];
@@ -52,7 +65,10 @@ export const getMoneyConfig = () => call<MoneyConfig>("/monetization/config");
 export const getMe = () => call<Me>("/monetization/me");
 export const applyAsAuthor = (agreementVersion: string) =>
   call<{ authorStatus: AuthorStatus }>("/monetization/apply", { accepted: true, agreementVersion });
-export const getAuthorPanel = () => call<AuthorPanel>("/monetization/author-panel");
+export const moderateChapter = (chapterId: string, decision: "published" | "rejected", categories?: string[]) =>
+  call<{ ok: boolean }>(`/chapters/${encodeURIComponent(chapterId)}/moderate`, { decision, categories });
+export const getAuthorPanel = (days: 7 | 30 | 90 = 30) =>
+  call<AuthorPanel>(`/monetization/author-panel?days=${days}`);
 export const attributeReferralCode = (code: string) =>
   call<{ linked: boolean; alreadyLinked: boolean }>("/monetization/referrals/attribute", { code });
 export const getChapterContent = (chapterId: string) => call<ChapterContent>(`/chapters/${encodeURIComponent(chapterId)}/content`);
@@ -66,6 +82,10 @@ export const decideApplication = (uid: string, action: "approve" | "reject") =>
   call<{ ok: boolean }>(`/monetization/admin/applications/${uid}`, { action });
 export const decidePayout = (id: string, action: "paid" | "rejected") =>
   call<{ ok: boolean }>(`/monetization/admin/payouts/${id}`, { action });
+export const setAuthorShare = (
+  uid: string,
+  input: { specialPercent?: number | null; postYearPercent?: number | null; specialExpiresAt?: number | null; reason?: string },
+) => call<{ ok: boolean }>(`/monetization/admin/authors/${encodeURIComponent(uid)}/share`, input);
 export const syncPurchases = () => call<{ credited: number }>("/monetization/purchases/sync", {});
 
 /** Staff review must see the whole text of a paid chapter, not its public preview. */

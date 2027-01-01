@@ -503,23 +503,32 @@ export function StatusBar() {
   const [viewingGroup, setViewingGroup] = useState<StatusGroup | null>(null);
   const [creating, setCreating] = useState(false);
   const [followingIds, setFollowingIds] = useState<Set<string>>(new Set());
+  const [loadError, setLoadError] = useState(false);
 
   const loadStatuses = useCallback(() => {
     if (!user) {
       setStatuses([]);
+      setFollowingIds(new Set());
+      setLoadError(false);
       setLoading(false);
       return;
     }
     setLoading(true);
-    Promise.all([getActiveStatuses(), getFollowing(user.uid)])
-      .then(([s, following]) => {
-        setStatuses(s);
-        setFollowingIds(new Set(following.map(person => person.uid)));
-        setLoading(false);
-      })
-      .catch(error => {
-        console.error("[StatusBar] Durumlar yüklenemedi:", error);
-        setStatuses([]);
+    void Promise.allSettled([getActiveStatuses(), getFollowing(user.uid)])
+      .then(([statusResult, followingResult]) => {
+        if (statusResult.status === "fulfilled") {
+          setStatuses(statusResult.value);
+          setLoadError(false);
+        } else {
+          console.error("[StatusBar] Durumlar yüklenemedi:", statusResult.reason);
+          setLoadError(true);
+        }
+        setFollowingIds(followingResult.status === "fulfilled"
+          ? new Set(followingResult.value.map(person => person.uid))
+          : new Set());
+        if (followingResult.status === "rejected") {
+          console.warn("[StatusBar] Takip listesi yüklenemedi; durumlar yine de gösterilecek.");
+        }
         setLoading(false);
       });
   }, [user?.uid]);
@@ -610,7 +619,13 @@ export function StatusBar() {
           <h2 className="text-base font-semibold text-muted-foreground">Durumlar</h2>
           <span className="text-xs text-muted-foreground/50">· 24 saat</span>
           {loading && <span className="text-xs text-muted-foreground/50">Yükleniyor…</span>}
+          {loadError && (
+            <button type="button" onClick={loadStatuses} className="ml-auto text-xs text-primary hover:underline" disabled={loading}>
+              Tekrar dene
+            </button>
+          )}
         </div>
+        {loadError && <p role="alert" className="mb-2 text-xs text-destructive">Durumlar yüklenemedi. Bağlantını kontrol edip tekrar dene.</p>}
         <div className="relative">
           <div className="flex gap-4 overflow-x-auto pb-2 scrollbar-hide" style={{ scrollbarWidth: "none" }}>
             {/* Benim durumum */}

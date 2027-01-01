@@ -1,13 +1,14 @@
 import { Router, type Request, type Response } from "express";
-import { Timestamp } from "firebase-admin/firestore";
+import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { adminAuth, adminDb } from "../lib/firebase-admin";
 import { dispatchPushEvent } from "../lib/push-events";
 import {
   AGREEMENT_VERSION, AUTHOR_AGREEMENT, AUTHOR_SHARE_PERCENT, BOOST_COST, BOOST_DAYS, CHAPTER_PRICES,
   AUTHOR_REFERRAL_COMMISSION_PERCENT, JETON_PRODUCTS, MIN_PAID_WORDS, MIN_PAYOUT_JETONS, ROYALTY_PLATFORM_PERCENT, payoutRate,
+  EARLY_AUTHOR_COHORT_SIZE, EARLY_AUTHOR_SHARE_PERCENT, STANDARD_AUTHOR_SHARE_PERCENT,
 } from "../lib/monetization-config";
 import {
-  MoneyError, applyAsAuthor, attributeAuthorReferral, authorStatus, boostStory, creditPurchase, decideApplication, decidePayout,
+  MoneyError, applyAsAuthor, attributeAuthorReferral, authorShareInfo, authorStatus, boostStory, creditPurchase, decideApplication, decidePayout,
   ensureAuthorReferralCode,
   isBlocked, isStaff, requestPayout, unlockChapter, unlockId, validId, walletOf,
 } from "../lib/monetization";
@@ -54,7 +55,11 @@ export function createMonetizationRouter(services: {
   router.get("/monetization/config", handle(async () => ({
     agreementVersion: AGREEMENT_VERSION, agreement: AUTHOR_AGREEMENT,
     chapterPrices: CHAPTER_PRICES, minPaidWords: MIN_PAID_WORDS,
-    authorSharePercent: AUTHOR_SHARE_PERCENT, royaltyPlatformPercent: ROYALTY_PLATFORM_PERCENT,
+    authorSharePercent: AUTHOR_SHARE_PERCENT,
+    earlyAuthorCohortSize: EARLY_AUTHOR_COHORT_SIZE,
+    earlyAuthorSharePercent: EARLY_AUTHOR_SHARE_PERCENT,
+    standardAuthorSharePercent: STANDARD_AUTHOR_SHARE_PERCENT,
+    royaltyPlatformPercent: ROYALTY_PLATFORM_PERCENT,
     boostCost: BOOST_COST, boostDays: BOOST_DAYS,
     minPayoutJetons: MIN_PAYOUT_JETONS, payoutTryPerJeton: payoutRate(),
     products: JETON_PRODUCTS, purchaseKey: purchaseKeys()?.publicKey ?? null,
@@ -63,12 +68,17 @@ export function createMonetizationRouter(services: {
   router.get("/monetization/me", handle(async req => {
     const { uid } = await identify(req);
     const db = services.db();
-    const [status, wallet, history] = await Promise.all([
-      authorStatus(db, uid), db.collection("wallets").doc(uid).get(),
+    const [account, wallet, history] = await Promise.all([
+      db.collection("authorAccounts").doc(uid).get(), db.collection("wallets").doc(uid).get(),
       db.collection("walletTransactions").where("uid", "==", uid).get(),
     ]);
+    const authorAccount = account.data();
     return {
-      authorStatus: status, wallet: walletOf(wallet.data()),
+      authorStatus: authorAccount?.status ?? "none",
+      agreementVersion: authorAccount?.agreementVersion ?? null,
+      needsAgreementAcceptance: authorAccount?.status === "approved" && authorAccount?.agreementVersion !== AGREEMENT_VERSION,
+      share: authorShareInfo(authorAccount),
+      wallet: walletOf(wallet.data()),
       transactions: history.docs
         .map(doc => {
           const { type, amount, title, createdAt } = doc.data();
@@ -92,7 +102,12 @@ export function createMonetizationRouter(services: {
   router.get("/monetization/author-panel", handle(async req => {
     const { uid } = await identify(req);
     const db = services.db();
-    if (await authorStatus(db, uid) !== "approved") throw new MoneyError(403, "Yazar Paneli onaylı yazarlara açıktır.", "NOT_AUTHOR");
+    const authorAccount = (await db.collection("authorAccounts").doc(uid).get()).data();
+    if (authorAccount?.status !== "approved") throw new MoneyError(403, "Yazar Paneli onaylı yazarlara açıktır.", "NOT_AUTHOR");
+    const days = req.query.days === undefined ? 30 : Number(req.query.days);
+    if (![7, 30, 90].includes(days)) throw new MoneyError(400, "İstatistik dönemi 7, 30 veya 90 gün olmalı.");
+    const now = Date.now();
+    const since = now - days * 86_400_000;
     const [wallet, stories, paid, history, payouts, boosts] = await Promise.all([
       db.collection("wallets").doc(uid).get(),
       db.collection("stories").where("authorId", "==", uid).get(),
@@ -113,28 +128,66 @@ export function createMonetizationRouter(services: {
       .filter(entry => entry.type === "referral_earn")
       .reduce((sum, entry) => sum + Number(entry.amount ?? 0), 0);
     const earnings = history.docs.map(doc => doc.data()).filter(entry => entry.type === "earn");
-    const rows = stories.docs.map(doc => {
+    const periodEarnings = earnings.filter(entry => millis(entry.createdAt) >= since && millis(entry.createdAt) <= now);
+    const rows = (await Promise.all(stories.docs.map(async doc => {
       const story = doc.data();
       const sales = earnings.filter(entry => entry.storyId === doc.id);
+      const periodSales = periodEarnings.filter(entry => entry.storyId === doc.id);
       const boostedUntil = millis(boosts.docs.find(boost => boost.id === doc.id)?.data().boostedUntil);
+      const sessionsSnap = await db.collection(`readingAnalytics/${doc.id}/sessions`)
+        .where("startedAt", ">=", since).orderBy("startedAt", "desc").limit(5001).get();
+      const sessions = sessionsSnap.docs.map(session => session.data());
+      const visits = new Set(sessions.map(session => String(session.visitId ?? "")).filter(Boolean));
+      const completedSessions = sessions.filter(session => Number(session.progress ?? 0) >= 90
+        && Number(session.activeSeconds ?? 0) >= 10).length;
       return {
         id: doc.id, title: story.title ?? "", status: story.status ?? "draft",
-        readCount: story.readCount ?? 0, chapterCount: story.chapterCount ?? 0,
+        readCount: story.readCount ?? 0, likeCount: story.likeCount ?? 0, commentCount: story.commentCount ?? 0,
+        chapterCount: story.chapterCount ?? 0,
         paidChapterCount: paid.docs.filter(chapter => chapter.data().storyId === doc.id).length,
-        paidReads: sales.length, earned: sales.reduce((sum, entry) => sum + entry.amount, 0),
+        paidReads: sales.length, earned: sales.reduce((sum, entry) => sum + Number(entry.amount ?? 0), 0),
+        periodPaidReads: periodSales.length,
+        periodEarned: periodSales.reduce((sum, entry) => sum + Number(entry.amount ?? 0), 0),
+        reading: {
+          visitCount: visits.size,
+          sessionCount: sessions.length,
+          completedCount: completedSessions,
+          completionRate: sessions.length ? Math.round(completedSessions * 1000 / sessions.length) / 10 : 0,
+          activeSeconds: sessions.reduce((sum, entry) => sum + Number(entry.activeSeconds ?? 0), 0),
+          truncated: sessionsSnap.size > 5000,
+        },
         boostedUntil: boostedUntil > Date.now() ? boostedUntil : null,
       };
-    }).sort((a, b) => b.readCount - a.readCount);
+    }))).sort((a, b) => b.readCount - a.readCount);
+    const reading = rows.reduce((total, story) => ({
+      visitCount: total.visitCount + story.reading.visitCount,
+      sessionCount: total.sessionCount + story.reading.sessionCount,
+      completedCount: total.completedCount + story.reading.completedCount,
+      activeSeconds: total.activeSeconds + story.reading.activeSeconds,
+      truncated: total.truncated || story.reading.truncated,
+    }), { visitCount: 0, sessionCount: 0, completedCount: 0, activeSeconds: 0, truncated: false });
     return {
+      share: authorShareInfo(authorAccount),
       wallet: walletOf(wallet.data()),
       totalReads: rows.reduce((sum, row) => sum + row.readCount, 0),
+      totalLikes: rows.reduce((sum, row) => sum + row.likeCount, 0),
+      totalComments: rows.reduce((sum, row) => sum + row.commentCount, 0),
+      period: {
+        days, ...reading,
+        completionRate: reading.sessionCount ? Math.round(reading.completedCount * 1000 / reading.sessionCount) / 10 : 0,
+        paidUnlocks: periodEarnings.length,
+        earnedJetons: periodEarnings.reduce((sum, entry) => sum + Number(entry.amount ?? 0), 0),
+        referralEarnedJetons: history.docs.map(doc => doc.data())
+          .filter(entry => entry.type === "referral_earn" && millis(entry.createdAt) >= since && millis(entry.createdAt) <= now)
+          .reduce((sum, entry) => sum + Number(entry.amount ?? 0), 0),
+      },
       stories: rows,
       referrals: {
         code: referralCode,
         referredUsers: referredUsers.size,
         approvedAuthors: referredAuthorAccounts.filter(doc => doc.data()?.status === "approved").length,
         commissionPercent: AUTHOR_REFERRAL_COMMISSION_PERCENT,
-        commissionJetons: Math.round(referralEarnings * 100) / 100,
+         commissionJetons: Math.round(referralEarnings * 1000) / 1000,
       },
       payouts: payouts.docs.map(doc => {
         const value = doc.data();
@@ -201,6 +254,7 @@ export function createMonetizationRouter(services: {
     if (!isStaff(profile)) throw new MoneyError(403, "Bu bölüm yalnızca moderatör ve adminlere açıktır.");
     const db = services.db();
     const applications = await db.collection("authorAccounts").where("status", "==", "pending").get();
+    const approvedAccounts = await db.collection("authorAccounts").where("status", "==", "approved").limit(200).get();
     const applicants = await Promise.all(applications.docs.map(async doc => {
       const user = (await db.collection("users").doc(doc.id).get()).data();
       // Reviewers decide on real audience numbers, computed from the stories themselves.
@@ -214,6 +268,17 @@ export function createMonetizationRouter(services: {
         joinedAt: millis(user?.createdAt), appliedAt: millis(doc.data().appliedAt),
       };
     }));
+    const authors = await Promise.all(approvedAccounts.docs.map(async doc => {
+      const user = (await db.collection("users").doc(doc.id).get()).data();
+      const account = doc.data();
+      return {
+        uid: doc.id,
+        displayName: user?.displayName ?? "Silinmiş hesap",
+        share: authorShareInfo(account),
+        shareOverridePercent: Number.isInteger(account.shareOverridePercent) ? account.shareOverridePercent : null,
+        postYearSharePercent: Number.isInteger(account.postYearSharePercent) ? account.postYearSharePercent : null,
+      };
+    }));
     // Bank details are visible to admins only.
     const payouts = profile.role === "admin"
       ? (await db.collection("payoutRequests").where("status", "==", "pending").get()).docs.map(doc => {
@@ -223,8 +288,63 @@ export function createMonetizationRouter(services: {
       : [];
     return {
       applications: applicants.sort((a, b) => a.appliedAt - b.appliedAt),
+      authors: authors.sort((a, b) => (a.share.cohortPosition ?? Number.MAX_SAFE_INTEGER) - (b.share.cohortPosition ?? Number.MAX_SAFE_INTEGER)),
       payouts: payouts.sort((a, b) => a.createdAt - b.createdAt),
     };
+  }));
+
+  router.post("/monetization/admin/authors/:uid/share", handle(async req => {
+    const { uid: adminUid, profile } = await identify(req);
+    if (profile.role !== "admin") throw new MoneyError(403, "Yazar gelir oranlarını yalnızca admin değiştirebilir.");
+    const targetUid = String(req.params.uid);
+    if (!validId(targetUid)) throw new MoneyError(400, "Geçersiz yazar hesabı.");
+    const hasSpecial = Object.prototype.hasOwnProperty.call(req.body ?? {}, "specialPercent");
+    const hasPostYear = Object.prototype.hasOwnProperty.call(req.body ?? {}, "postYearPercent");
+    const specialPercent = req.body?.specialPercent;
+    const postYearPercent = req.body?.postYearPercent;
+    const expiresAt = req.body?.specialExpiresAt;
+    const reason = typeof req.body?.reason === "string" ? req.body.reason.trim() : "";
+    if ((!hasSpecial && !hasPostYear)
+      || (hasSpecial && specialPercent !== null && (!Number.isInteger(specialPercent) || specialPercent < 40 || specialPercent > 100))
+      || (hasSpecial && specialPercent !== null && (reason.length < 5 || reason.length > 500))
+      || (hasPostYear && postYearPercent !== null && (!Number.isInteger(postYearPercent) || postYearPercent < 0 || postYearPercent > 100))
+      || (hasSpecial && specialPercent !== null && expiresAt !== undefined && expiresAt !== null
+        && (!Number.isSafeInteger(expiresAt) || expiresAt <= Date.now()))) {
+      throw new MoneyError(400, "Oran yüzde 0–100 aralığında tam sayı olmalı; özel oran en az %40 olabilir.");
+    }
+
+    const db = services.db();
+    const accountRef = db.collection("authorAccounts").doc(targetUid);
+    await db.runTransaction(async tx => {
+      const accountSnap = await tx.get(accountRef);
+      const account = accountSnap.data();
+      if (!accountSnap.exists || account?.status !== "approved") throw new MoneyError(404, "Onaylı yazar bulunamadı.");
+      const updates: Record<string, unknown> = { updatedAt: Timestamp.now(), shareUpdatedBy: adminUid };
+      if (hasSpecial) {
+        if (specialPercent === null) {
+          updates.shareOverridePercent = FieldValue.delete();
+          updates.shareOverrideEffectiveAt = FieldValue.delete();
+          updates.shareOverrideExpiresAt = FieldValue.delete();
+          updates.shareOverrideReason = FieldValue.delete();
+        } else {
+          updates.shareOverridePercent = specialPercent;
+          updates.shareOverrideEffectiveAt = Timestamp.now();
+          updates.shareOverrideExpiresAt = expiresAt ? Timestamp.fromMillis(expiresAt) : FieldValue.delete();
+          updates.shareOverrideReason = reason;
+        }
+      }
+      if (hasPostYear) {
+        if (postYearPercent === null) {
+          updates.postYearSharePercent = FieldValue.delete();
+          updates.postYearShareSetAt = FieldValue.delete();
+        } else {
+          updates.postYearSharePercent = postYearPercent;
+          updates.postYearShareSetAt = Timestamp.now();
+        }
+      }
+      tx.set(accountRef, updates, { merge: true });
+    });
+    return { ok: true };
   }));
 
   router.post("/monetization/admin/applications/:uid", handle(async req => {

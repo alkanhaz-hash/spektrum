@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { FieldValue, Timestamp, type Firestore, type Transaction } from "firebase-admin/firestore";
 import {
   AGREEMENT_VERSION, AUTHOR_REFERRAL_COMMISSION_PERCENT, AUTHOR_SHARE_PERCENT, BOOST_COST, BOOST_DAYS, CHAPTER_PRICES,
+  EARLY_AUTHOR_COHORT_SIZE, EARLY_AUTHOR_SHARE_PERCENT, STANDARD_AUTHOR_SHARE_PERCENT,
   JETON_PRODUCTS, MIN_PAYOUT_AGE, MIN_PAYOUT_JETONS, payoutRate,
 } from "./monetization-config";
 
@@ -47,8 +48,75 @@ function record(db: Firestore, tx: Transaction, entry: Record<string, unknown>) 
   tx.set(db.collection("walletTransactions").doc(), { ...entry, createdAt: FieldValue.serverTimestamp() });
 }
 
-export function authorShare(price: number) {
-  return Math.floor((price * AUTHOR_SHARE_PERCENT) / 100);
+export function authorShare(price: number, percent = AUTHOR_SHARE_PERCENT) {
+  return Math.round((price * percent)) / 100;
+}
+
+const roundJetons = (value: number) => Math.round(value * 1000) / 1000;
+
+function millis(value: any): number {
+  if (typeof value === "number") return value;
+  return value?.toMillis?.() ?? 0;
+}
+
+export function authorShareInfo(account: Record<string, any> | undefined, now = Date.now()) {
+  const storedPosition = Number(account?.cohortPosition);
+  const cohortPosition = Number.isSafeInteger(storedPosition) && storedPosition > 0
+    ? storedPosition
+    : null;
+  const contractEffectiveAt = millis(account?.contractEffectiveAt);
+  const firstYearEndsAt = contractEffectiveAt ? contractEffectiveAt + 365 * 86_400_000 : null;
+  const specialSharePercent = Number(account?.shareOverridePercent);
+  const overrideActive = Number.isInteger(specialSharePercent) && specialSharePercent >= 0 && specialSharePercent <= 100
+    && (!millis(account?.shareOverrideEffectiveAt) || millis(account?.shareOverrideEffectiveAt) <= now)
+    && (!millis(account?.shareOverrideExpiresAt) || millis(account?.shareOverrideExpiresAt) > now);
+  if (overrideActive) {
+    return {
+      percent: specialSharePercent,
+      cohortPosition,
+      assigned: cohortPosition !== null,
+      contractEffectiveAt,
+      firstYearEndsAt,
+      special: true,
+      reviewRequired: false,
+    };
+  }
+
+  const firstCohort = cohortPosition !== null && cohortPosition <= EARLY_AUTHOR_COHORT_SIZE;
+  const firstYearActive = firstCohort && !!firstYearEndsAt && now < firstYearEndsAt;
+  const postYearPercent = Number(account?.postYearSharePercent);
+  const postYearConfigured = Number.isInteger(postYearPercent) && postYearPercent >= 0 && postYearPercent <= 100;
+  return {
+    percent: cohortPosition === null ? null : firstCohort
+      ? (firstYearActive || !postYearConfigured ? EARLY_AUTHOR_SHARE_PERCENT : postYearPercent)
+      : STANDARD_AUTHOR_SHARE_PERCENT,
+    cohortPosition,
+    assigned: cohortPosition !== null,
+    contractEffectiveAt,
+    firstYearEndsAt,
+    special: false,
+    reviewRequired: firstCohort && !!firstYearEndsAt && now >= firstYearEndsAt && !postYearConfigured,
+  };
+}
+
+export async function assignPaidAuthorCohortPosition(
+  db: Firestore,
+  tx: Transaction,
+  uid: string,
+  existingAccount: Record<string, any> | undefined,
+): Promise<number> {
+  const existingPosition = Number(existingAccount?.cohortPosition);
+  if (Number.isSafeInteger(existingPosition) && existingPosition > 0) return existingPosition;
+  const counterRef = db.collection("monetizationSettings").doc("paidAuthorCohort");
+  const counter = await tx.get(counterRef);
+  const position = Number(counter.data()?.count ?? 0) + 1;
+  tx.set(counterRef, { count: position, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+  tx.set(db.collection("authorAccounts").doc(uid), {
+    cohortPosition: position,
+    firstPaidPublishedAt: FieldValue.serverTimestamp(),
+    contractEffectiveAt: existingAccount?.contractEffectiveAt ?? existingAccount?.acceptedAt ?? FieldValue.serverTimestamp(),
+  }, { merge: true });
+  return position;
 }
 
 /** The free preview: at most 60 words and at most a fifth of the chapter. */
@@ -68,7 +136,7 @@ export async function authorStatus(db: Firestore, uid: string): Promise<"none" |
 
 export function referralCommissionForEarnedAmount(authorEarnedJetons: number): number {
   if (!Number.isFinite(authorEarnedJetons) || authorEarnedJetons <= 0) return 0;
-  return Math.round(authorEarnedJetons * AUTHOR_REFERRAL_COMMISSION_PERCENT) / 100;
+  return Math.round(authorEarnedJetons * AUTHOR_REFERRAL_COMMISSION_PERCENT * 10) / 1000;
 }
 
 export async function ensureAuthorReferralCode(db: Firestore, uid: string): Promise<string> {
@@ -146,12 +214,15 @@ export async function applyAsAuthor(db: Firestore, uid: string, version: unknown
   const ref = db.collection("authorAccounts").doc(uid);
   return db.runTransaction(async tx => {
     const current = (await tx.get(ref)).data();
-    if (current?.status === "approved" || current?.status === "pending") return current.status as string;
+    const status = current?.status === "approved" || current?.status === "pending" ? current.status : "pending";
+    const now = FieldValue.serverTimestamp();
     tx.set(ref, {
-      uid, status: "pending", agreementVersion: AGREEMENT_VERSION,
-      acceptedAt: FieldValue.serverTimestamp(), appliedAt: FieldValue.serverTimestamp(),
-    });
-    return "pending";
+      uid, status, agreementVersion: AGREEMENT_VERSION,
+      acceptedAt: now,
+      contractEffectiveAt: current?.cohortPosition ? current.contractEffectiveAt ?? current.acceptedAt ?? now : now,
+      ...(status === "pending" ? { appliedAt: current?.status === "pending" ? current.appliedAt ?? now : now } : {}),
+    }, { merge: true });
+    return status as string;
   });
 }
 
@@ -216,7 +287,11 @@ export async function unlockChapter(db: Firestore, uid: string, chapterId: strin
     if (isBlocked(authorProfile.data()) || authorAccount.data()?.status !== "approved") {
       throw new MoneyError(409, "Bu bölüm şu anda satışta değil.");
     }
-    const share = authorShare(price);
+    if (authorAccount.data()?.agreementVersion !== AGREEMENT_VERSION) {
+      throw new MoneyError(409, "Yazarın güncel gelir paylaşımı sözleşmesini kabul etmesi gerekiyor.");
+    }
+    const sharePercent = authorShareInfo(authorAccount.data()).percent ?? STANDARD_AUTHOR_SHARE_PERCENT;
+    const share = authorShare(price, sharePercent);
     const seller = walletOf(authorWallet.data());
     const referralAttributionRef = db.collection("authorReferralAttributions").doc(story.authorId);
     const referralAttributionSnap = await tx.get(referralAttributionRef);
@@ -240,7 +315,9 @@ export async function unlockChapter(db: Firestore, uid: string, chapterId: strin
     }
     tx.set(buyerWalletRef, spend(walletOf(buyerWallet.data()), price), { merge: true });
     tx.set(authorWalletRef, {
-      earned: seller.earned + share, lifetimeEarned: seller.lifetimeEarned + share, paidReads: seller.paidReads + 1,
+      earned: roundJetons(seller.earned + share),
+      lifetimeEarned: roundJetons(seller.lifetimeEarned + share),
+      paidReads: seller.paidReads + 1,
     }, { merge: true });
     tx.set(unlockRef, {
       uid, chapterId, storyId: chapter.storyId, authorUid: story.authorId, price,
@@ -251,13 +328,16 @@ export async function unlockChapter(db: Firestore, uid: string, chapterId: strin
     // The author's record deliberately carries no reader identity.
     record(db, tx, {
       ...common, uid: story.authorId, type: "earn", amount: share, platformFee: price - share,
+      authorSharePercent: sharePercent,
+      payoutTryPerJeton: payoutRate(),
+      estimatedNetTry: Math.round(share * payoutRate() * 100) / 100,
       referralCommissionJetons: referralCommission,
     });
     if (referrerWalletRef && referralAttributionRef && referralCommission > 0) {
-      const totalCommission = Math.round(((referralAttribution?.commissionJetons ?? 0) + referralCommission) * 100) / 100;
+      const totalCommission = roundJetons((referralAttribution?.commissionJetons ?? 0) + referralCommission);
       tx.set(referrerWalletRef, {
-        earned: Math.round((referrerWallet.earned + referralCommission) * 100) / 100,
-        lifetimeEarned: Math.round((referrerWallet.lifetimeEarned + referralCommission) * 100) / 100,
+        earned: roundJetons(referrerWallet.earned + referralCommission),
+        lifetimeEarned: roundJetons(referrerWallet.lifetimeEarned + referralCommission),
       }, { merge: true });
       tx.update(referralAttributionRef, {
         commissionJetons: totalCommission,

@@ -20,7 +20,6 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useLocale } from "@/contexts/LocaleContext";
 import {
   getPendingChapters,
-  updateChapterStatus,
   getReports,
   resolveReport,
   banUser,
@@ -45,7 +44,7 @@ import {
 } from "@/lib/firestore-service";
 
 // ─── Yardımcı bileşenler ─────────────────────────────────────────────────────
-import { withFullContent } from "@/lib/monetization";
+import { moderateChapter, withFullContent } from "@/lib/monetization";
 import AuthorReviewTab from "@/components/AuthorReviewTab";
 
 function SectionEmpty({ icon, text }: { icon: string; text: string }) {
@@ -83,7 +82,7 @@ function ReviewTab() {
   const handleDecision = async (ch: Chapter, approve: boolean) => {
     setProcessing(ch.id);
     try {
-      await updateChapterStatus(ch.id, approve ? "published" : "rejected");
+      await moderateChapter(ch.id, approve ? "published" : "rejected");
       setChapters(prev => prev.filter(c => c.id !== ch.id));
     } catch {
       Alert.alert("Hata", "İşlem başarısız.");

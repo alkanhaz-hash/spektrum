@@ -1,7 +1,10 @@
-export const AGREEMENT_VERSION = "2026-12-yazar-2";
+export const AGREEMENT_VERSION = "2027-01-yazar-3";
 export const CHAPTER_PRICES = [5, 10, 15, 20, 30, 50] as const;
-/** Every price is a multiple of 5, so the 80% author share is always a whole number. */
-export const AUTHOR_SHARE_PERCENT = 80;
+export const EARLY_AUTHOR_COHORT_SIZE = 40;
+export const EARLY_AUTHOR_SHARE_PERCENT = 50;
+export const STANDARD_AUTHOR_SHARE_PERCENT = 40;
+/** Compatibility default; an author's actual rate comes from their cohort/terms. */
+export const AUTHOR_SHARE_PERCENT = STANDARD_AUTHOR_SHARE_PERCENT;
 export const ROYALTY_PLATFORM_PERCENT = 30;
 export const BOOST_COST = 200;
 export const BOOST_DAYS = 7;
@@ -19,13 +22,13 @@ export const JETON_PRODUCTS: Record<string, number> = {
 };
 
 /**
- * TRY paid per earned jeton. The default is the lowest net revenue per jeton
- * (2500 jetons at TRY 719.99, after 20% VAT and a 15% store fee = 0.204), so a payout never exceeds
- * what was actually collected.
+ * TRY paid per earned jeton. Based on the current Turkey price of 2500 jetons
+ * at TRY 650, net after 20% VAT and a 15% store fee is about TRY 0.184 per
+ * jeton. The TRY 0.18 default is rounded down to keep payouts within proceeds.
  */
 export function payoutRate() {
   const value = Number(process.env.PAYOUT_TRY_PER_JETON);
-  return Number.isFinite(value) && value > 0 ? value : 0.2;
+  return Number.isFinite(value) && value > 0 ? value : 0.18;
 }
 
 export const AUTHOR_AGREEMENT = [
@@ -34,8 +37,8 @@ export const AUTHOR_AGREEMENT = [
     content: "Yazar Paneli, ücretli bölüm, kazanç ve öne çıkarma özellikleri yalnızca bu sözleşmeyi kabul edip başvurusu SPEKTRUM tarafından onaylanan yazarlara açılır. SPEKTRUM başvuruyu reddedebilir; kuralların ihlali halinde onayı kaldırabilir.",
   },
   {
-    title: "2. Okunma kazancı: %80 yazar, %20 SPEKTRUM",
-    content: "Okuyucuların ücretli bölüm açmak için harcadığı jetonların mevcut paylaşımı %80 yazar, %20 platform masrafları için SPEKTRUM şeklindedir. Ücretsiz okumalar jeton kazandırmaz. SPEKTRUM, bu jeton paylaşım oranlarını dilediği zaman değiştirebilir. Yeni oranlar ve yürürlük tarihi uygulama içinde duyurulur; yalnızca yürürlük tarihinden sonra yapılan ücretli bölüm açılışlarına uygulanır. Önceki açılışlardan yazara tahakkuk etmiş jetonlar geriye dönük değiştirilmez.",
+    title: "2. Ücretli bölüm gelir paylaşımı",
+    content: "Google Play mağaza kesintileri ve yürürlükteki vergiler sonrası net gelir esas alınır. İlk ücretli bölümünü yayımlayan ilk 40 yazara, sözleşmenin yürürlük tarihinden itibaren bir yıl boyunca net gelirin %50'si; 41. yazar ve sonrakilere %40'ı yazar kazancı olarak tahakkuk eder. İlk 40 sırası, ilk ücretli bölümün yayımlanma sırasına göre belirlenir. İlk yılın sonunda oran ayrıca belirlenir ve yürürlüğe alınana kadar son geçerli oran kullanılır. Özel yazılı anlaşmalar bu genel oranların önüne geçebilir. Ücretsiz okumalar kazanç oluşturmaz. Oran değişiklikleri yalnızca yürürlük tarihinden sonraki açılışlara uygulanır; önce tahakkuk etmiş kazanç geriye dönük değiştirilmez.",
   },
   {
     title: "3. Telif gelirleri: %70 yazar, %30 SPEKTRUM",

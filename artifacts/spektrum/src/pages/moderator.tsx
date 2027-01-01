@@ -1,4 +1,4 @@
-import { withFullContent } from "@/lib/monetization";
+import { moderateChapter, withFullContent } from "@/lib/monetization";
 import AuthorReviewTab from "@/components/AuthorReviewTab";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useEffect, useState } from "react";
@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useAuth } from "@/contexts/AuthContext";
 import {
-  getPendingChapters, updateChapterStatus, publishStory, updateStory, getStory, getChapter,
+  getPendingChapters, updateChapterStatus, updateStory, getStory, getChapter,
   Chapter, Story, InlineComment,
   banUser, unbanUser, searchUsersForMod, getAllUsersForMod, getUserEmailsForMod, findAdminUserByEmail, createNotification, setUserRole,
   getReports, resolveReport, Report,
@@ -62,10 +62,7 @@ function ReviewTab() {
     setProcessing(chapterId);
     try {
       const item = items.find(i => i.id === chapterId);
-      if (decision === "published" && item?.storyId) {
-        await publishStory(item.storyId);
-      }
-      await updateChapterStatus(chapterId, decision);
+      await moderateChapter(chapterId, decision);
       setItems(prev => prev.filter(i => i.id !== chapterId));
       toast({ title: decision === "published" ? "Bölüm onaylandı" : "Bölüm reddedildi" });
       if (item?.authorId && user && modProfile) {
