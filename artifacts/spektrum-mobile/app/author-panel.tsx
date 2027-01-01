@@ -21,12 +21,12 @@ const duration = (seconds: number) => {
 };
 const transactionSource = (type: string) => {
   const normalized = type.toLocaleLowerCase("tr-TR").replace(/[_\s-]/g, "");
-  if (normalized.includes("chapter") || normalized.includes("sale") || normalized.includes("unlock") || normalized.includes("bölüm")) return "Bölüm satışı kazancı";
+  if (normalized === "earn" || normalized.includes("chapter") || normalized.includes("sale") || normalized.includes("unlock") || normalized.includes("bölüm")) return "Bölüm satışı kazancı";
   if (normalized.includes("weekly") || normalized.includes("prize") || normalized.includes("vote") || normalized.includes("hafta")) return "Haftalık oy ödülü";
   if (normalized.includes("referral") || normalized.includes("commission") || normalized.includes("davet")) return "Davet komisyonu";
   return "Diğer kredi";
 };
-const transactionDate = (timestamp: number) => new Date(timestamp).toLocaleString("tr-TR", {
+const transactionDate = (timestamp: number) => !Number.isFinite(timestamp) || timestamp <= 0 ? "Tarih yok" : new Date(timestamp).toLocaleString("tr-TR", {
   year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit",
 });
 
@@ -200,7 +200,7 @@ export default function AuthorPanelScreen() {
 
             <View style={{ marginTop: 7 }}>
               {sectionHead("SON DÖNEM", "Okur hareketi")}
-              <Text style={[tiny, { marginBottom: 10 }]}>Ziyaret ve oturum sayılarıdır; tekil kişi sayısı değildir.</Text>
+              <Text style={[tiny, { marginBottom: 10 }]}>Seçilen {days} günlük dönemin verileri. Ziyaret ve oturum sayıları tekil kişi sayısı değildir.</Text>
               <View style={{ flexDirection: "row", padding: 4, borderRadius: 11, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, marginBottom: 13 }}>
                 {([7, 30, 90] as const).map(option => <TouchableOpacity key={option} onPress={() => setDays(option)} accessibilityRole="button" accessibilityState={{ selected: days === option }} style={{ flex: 1, paddingVertical: 9, alignItems: "center", borderRadius: 8, backgroundColor: days === option ? green : "transparent" }}><Text style={{ color: days === option ? (colors.primaryForeground ?? "#fff") : colors.mutedForeground, fontSize: 11, fontFamily: "Inter_700Bold" }}>{option} gün</Text></TouchableOpacity>)}
               </View>
@@ -209,6 +209,10 @@ export default function AuthorPanelScreen() {
                 {metric("Tamamlanan okuma", money(panel.period.completedCount), `%${precise(panel.period.completionRate)} tamamlama`)}
                 {metric("Aktif okuma", duration(panel.period.activeSeconds), panel.period.truncated ? "Veri kısmi olabilir" : `${money(panel.period.paidUnlocks)} ücretli açılış`)}
                 {metric("Dönem kazancı", `${precise(panel.period.earnedJetons)} jeton`, `Referans: ${precise(panel.period.referralEarnedJetons)}`)}
+              </View>
+              <View style={{ marginTop: 10, marginBottom: 6, flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" }}>
+                <Text style={{ color: green, fontSize: 9, letterSpacing: 1.4, fontFamily: "Inter_700Bold" }}>DÖNEM KAZANCI KAYNAKLARI</Text>
+                <Text style={tiny}>Seçili {days} gün · jeton</Text>
               </View>
               <View style={[panelSurface, { flexDirection: "row", flexWrap: "wrap", columnGap: 10, rowGap: 2 }]}>
                 {metric("Bölüm satışları", `${precise(panel.period.chapterSalesJetons)} jeton`)}
@@ -220,30 +224,55 @@ export default function AuthorPanelScreen() {
             </View>
 
             {sectionHead("KAZANÇLAR", "Gelir dökümü")}
-            <Text style={[tiny, { marginBottom: 3 }]}>Tüm tutarlar jetondur. Satın alınan jetonlar kazanç toplamına dahil değildir.</Text>
+            <Text style={[tiny, { marginBottom: 3 }]}>Tüm tutarlar jetondur. Satın alınan jetonlar yazar kazancı değildir ve aşağıdaki toplamların dışında tutulur.</Text>
+            <View style={[panelSurface, { gap: 0, padding: 0, overflow: "hidden" }]}>
+              <View style={{ backgroundColor: colors.primary + "17", padding: 15, borderBottomWidth: 1, borderColor: colors.border }}>
+                <Text style={tiny}>KULLANILABİLİR · ŞU AN TALEP EDİLEBİLİR</Text>
+                <Text style={[text, { color: green, fontSize: 25, marginTop: 4 }]}>{precise(panel.earnings.availableJetons)} jeton</Text>
+              </View>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", paddingHorizontal: 15, paddingTop: 11 }}>
+                {[
+                  ["Bekleyen ödeme", precise(panel.earnings.pendingPayoutJetons), "İncelemedeki talepler"],
+                  ["Ödenmiş toplam", precise(panel.earnings.paidPayoutJetons), "Tamamlanan ödemeler"],
+                  ["Ömür boyu kazanılan", precise(panel.earnings.lifetimeEarnedJetons), "Toplam kredilenen gelir"],
+                ].map(([label, value, detail]) => <View key={label} style={{ width: "50%", minHeight: 72, paddingVertical: 8, paddingRight: 8 }}>
+                  <Text style={tiny}>{label}</Text><Text style={[text, { fontSize: 16, marginTop: 3 }]}>{value} jeton</Text><Text style={tiny}>{detail}</Text>
+                </View>)}
+              </View>
+            </View>
+            <View style={{ marginTop: 10, marginBottom: 6, flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" }}>
+              <Text style={{ color: green, fontSize: 9, letterSpacing: 1.4, fontFamily: "Inter_700Bold" }}>ÖMÜR BOYU GELİR KAYNAKLARI</Text>
+              <Text style={tiny}>Satın alınanlar hariç</Text>
+            </View>
             <View style={[panelSurface, { flexDirection: "row", flexWrap: "wrap", columnGap: 10, rowGap: 2 }]}>
-              {metric("Kullanılabilir kazanç", `${precise(panel.earnings.availableJetons)} jeton`, "Ödeme talebinde kullanılabilir")}
-              {metric("Ömür boyu kazanılan", `${precise(panel.earnings.lifetimeEarnedJetons)} jeton`, "Toplam kredilenen gelir")}
-              {metric("Bekleyen ödeme", `${precise(panel.earnings.pendingPayoutJetons)} jeton`, "Ayrı ödeme süreci")}
-              {metric("Ödenmiş toplam", `${precise(panel.earnings.paidPayoutJetons)} jeton`, "Ödeme geçmişindeki tutar")}
               {metric("Bölüm satışları", `${precise(panel.earnings.chapterSalesJetons)} jeton`)}
               {metric("Haftalık oy ödülleri", `${precise(panel.earnings.weeklyPrizeJetons)} jeton`)}
               {metric("Davet komisyonları", `${precise(panel.earnings.referralCommissionJetons)} jeton`)}
               {metric("Diğer krediler", `${precise(panel.earnings.otherEarnedJetons)} jeton`)}
             </View>
-            <Text style={[tiny, { backgroundColor: colors.card, padding: 12, borderRadius: 10 }]}>Bekleyen ve ödenmiş tutarlar bilgi amaçlıdır; kullanılabilir bakiyeye eklenmez. Kullanılabilir bakiye bunları yansıtan ayrı cüzdan tutarıdır.</Text>
+            <Text style={[tiny, { backgroundColor: colors.card, padding: 12, borderRadius: 10 }]}>Bekleyen ve ödenmiş tutarlar ayrı ödeme durumlarıdır; kullanılabilir bakiyeye eklenmez. Bu dökümde satın alınan jetonlar gösterilmez.</Text>
             <View style={[panelSurface, { marginTop: 2 }]}>
-              <Text style={[text, { fontSize: 16 }]}>Kazanç işlemleri</Text>
-              {[...panel.earnings.transactions].sort((a, b) => b.createdAt - a.createdAt).length ? [...panel.earnings.transactions].sort((a, b) => b.createdAt - a.createdAt).map(transaction => (
+              <View style={{ flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }}>
+                <View style={{ flex: 1, gap: 3 }}><Text style={[text, { fontSize: 16 }]}>Son kazanç işlemleri</Text><Text style={tiny}>En yeni 50 kayıt · tüm zamanlar · dönem seçiminden bağımsız</Text></View>
+                <Text style={tiny}>{panel.earnings.transactions.length} kayıt</Text>
+              </View>
+              {[...panel.earnings.transactions].sort((a, b) => b.createdAt - a.createdAt).length ? [...panel.earnings.transactions].sort((a, b) => b.createdAt - a.createdAt).map(transaction => {
+                const story = panel.stories.find(item => item.id === transaction.storyId);
+                const chapter = story?.chapters.find(item => item.id === transaction.chapterId);
+                const scope = chapter ? `${story?.title ?? "Hikâye"} · ${chapter.title}` : story?.title
+                  ?? (transaction.weekId ? `Hafta ${transaction.weekId}` : "Genel kazanç kaydı");
+                return (
                 <View key={transaction.id} style={{ flexDirection: "row", justifyContent: "space-between", gap: 10, borderTopWidth: 1, borderColor: colors.border, paddingTop: 10 }}>
                   <View style={{ flex: 1, gap: 3 }}>
                     <Text style={[text, { fontSize: 12 }]}>{transactionSource(transaction.type)}</Text>
                     {transaction.title && transaction.title !== transactionSource(transaction.type) ? <Text style={tiny}>{transaction.title}</Text> : null}
+                    <Text style={tiny}>Kapsam: {scope}</Text>
                     <Text style={tiny}>{transactionDate(transaction.createdAt)}</Text>
                   </View>
                   <Text style={{ color: green, fontSize: 12, fontFamily: "Inter_700Bold" }}>+{precise(transaction.amount)} jeton</Text>
                 </View>
-              )) : <Text style={tiny}>Henüz kazanç işlemi yok.</Text>}
+              );
+              }) : <Text style={tiny}>Henüz kazanç işlemi yok.</Text>}
             </View>
 
             <View style={[panelSurface, { padding: 0, overflow: "hidden", gap: 0, marginTop: 8 }]}>

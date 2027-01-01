@@ -157,14 +157,15 @@ export default function AuthorPanelPage() {
 
               <section className="author-period-section">
                 {sectionTitle("SON DÖNEM", "Okur hareketi", <div className="author-period-switch" role="group" aria-label="İstatistik dönemi">{([7, 30, 90] as const).map(option => <button key={option} className={days === option ? "active" : ""} onClick={() => setDays(option)} aria-pressed={days === option}>{option} gün</button>)}</div>)}
-                <p className="author-explainer">Ziyaret ve oturum sayılarıdır; tekil kişi sayısı değildir.</p>
+                <p className="author-explainer">Seçilen {days} günlük dönemin verileri. Ziyaret ve oturum sayıları tekil kişi sayısı değildir.</p>
                 <div className="author-metrics author-metrics-period">
                   {metric("Ziyaret", number(panel.period.visitCount), `${number(panel.period.sessionCount)} oturum`)}
                   {metric("Tamamlanan okuma", number(panel.period.completedCount), `%${amount(panel.period.completionRate)} tamamlama`)}
                   {metric("Aktif okuma", formatDuration(panel.period.activeSeconds), panel.period.truncated ? "Veri kısmi olabilir" : `${number(panel.period.paidUnlocks)} ücretli açılış`)}
                   {metric("Dönem kazancı", `${amount(panel.period.earnedJetons)} jeton`, `Referans: ${amount(panel.period.referralEarnedJetons)} jeton`, true)}
                 </div>
-                <div className="author-money-grid" style={{ marginTop: 10 }}>
+                <div className="author-breakdown-heading"><span>DÖNEM KAZANCI KAYNAKLARI</span><small>Seçili {days} gün · jeton</small></div>
+                <div className="author-money-grid author-money-grid-breakdown">
                   <div className="author-money-cell"><span>Bölüm satışları</span><strong>{amount(panel.period.chapterSalesJetons)} jeton</strong></div>
                   <div className="author-money-cell"><span>Haftalık oy ödülleri</span><strong>{amount(panel.period.weeklyPrizeJetons)} jeton</strong></div>
                   <div className="author-money-cell"><span>Davet komisyonları</span><strong>{amount(panel.period.referralEarnedJetons)} jeton</strong></div>
@@ -187,13 +188,14 @@ export default function AuthorPanelPage() {
               <section className="author-money-section" aria-labelledby="author-earnings-title">
                 {sectionTitle("KAZANÇLAR", "Gelir dökümü")}
                 <p className="author-explainer" id="author-earnings-title">Tüm tutarlar jetondur. Satın alınan jetonlar kazanç toplamına dahil değildir.</p>
-                <div className="author-money-grid">
-                  <div className="author-money-cell"><span>Kullanılabilir kazanç</span><strong>{amount(panel.earnings.availableJetons)} jeton</strong><small>Ödeme talebinde kullanılabilir</small></div>
-                  <div className="author-money-cell"><span>Ömür boyu kazanılan</span><strong>{amount(panel.earnings.lifetimeEarnedJetons)} jeton</strong><small>Toplam kredilenen gelir</small></div>
-                  <div className="author-money-cell"><span>Bekleyen ödeme</span><strong>{amount(panel.earnings.pendingPayoutJetons)} jeton</strong><small>Ayrı ödeme süreci</small></div>
-                  <div className="author-money-cell"><span>Ödenmiş toplam</span><strong>{amount(panel.earnings.paidPayoutJetons)} jeton</strong><small>Ödeme geçmişindeki tutar</small></div>
+                <div className="author-money-grid author-money-grid-balances">
+                  <div className="author-money-cell author-money-available"><span>Kullanılabilir kazanç</span><strong>{amount(panel.earnings.availableJetons)} jeton</strong><small>Şu an ödeme talebinde kullanılabilir</small></div>
+                  <div className="author-money-cell author-money-pending"><span>Bekleyen ödeme</span><strong>{amount(panel.earnings.pendingPayoutJetons)} jeton</strong><small>İnceleme sürecindeki talepler</small></div>
+                  <div className="author-money-cell author-money-paid"><span>Ödenmiş toplam</span><strong>{amount(panel.earnings.paidPayoutJetons)} jeton</strong><small>Tamamlanan ödemeler</small></div>
+                  <div className="author-money-cell author-money-lifetime"><span>Ömür boyu kazanılan</span><strong>{amount(panel.earnings.lifetimeEarnedJetons)} jeton</strong><small>Toplam kredilenen yazar geliri</small></div>
                 </div>
-                <div className="author-money-grid" style={{ marginTop: 10 }}>
+                <div className="author-breakdown-heading"><span>ÖMÜR BOYU GELİR KAYNAKLARI</span><small>Jeton · satın alınan bakiyeler hariç</small></div>
+                <div className="author-money-grid author-money-grid-breakdown">
                   <div className="author-money-cell"><span>Bölüm satışları</span><strong>{amount(panel.earnings.chapterSalesJetons)} jeton</strong></div>
                   <div className="author-money-cell"><span>Haftalık oy ödülleri</span><strong>{amount(panel.earnings.weeklyPrizeJetons)} jeton</strong></div>
                   <div className="author-money-cell"><span>Davet komisyonları</span><strong>{amount(panel.earnings.referralCommissionJetons)} jeton</strong></div>
@@ -201,15 +203,23 @@ export default function AuthorPanelPage() {
                 </div>
                 <p className="author-money-callout">Bekleyen ve ödenmiş ödeme tutarları ayrı toplamlar olarak gösterilir; <strong>kullanılabilir bakiyeye eklenmez.</strong></p>
                 <div className="author-transaction-list" aria-label="Kazanç işlemleri">
-                  {newestTransactions(panel.earnings.transactions).length ? newestTransactions(panel.earnings.transactions).map(transaction => (
+                  <div className="author-transaction-heading"><div><h3>Son kazanç işlemleri</h3><p>En yeni 50 kayıt · tüm zamanlar · dönem seçiminizden bağımsız</p></div><span>{panel.earnings.transactions.length} kayıt</span></div>
+                  {newestTransactions(panel.earnings.transactions).length ? newestTransactions(panel.earnings.transactions).map(transaction => {
+                    const story = panel.stories.find(item => item.id === transaction.storyId);
+                    const chapter = story?.chapters.find(item => item.id === transaction.chapterId);
+                    const scope = chapter ? `${story?.title ?? "Hikâye"} · ${chapter.title}` : story?.title
+                      ?? (transaction.weekId ? `Hafta ${transaction.weekId}` : "Genel kazanç kaydı");
+                    return (
                     <article className="author-transaction" key={transaction.id}>
                       <div><span className="author-transaction-source">{transactionSource(transaction.type, transaction.title)}</span>
                         {transaction.title && transactionSource(transaction.type) !== transaction.title && <span className="author-transaction-title">{transaction.title}</span>}
+                        <span className="author-transaction-scope">Kapsam: {scope}</span>
                       </div>
                       <time className="author-transaction-date" dateTime={transaction.createdAt > 0 ? new Date(transaction.createdAt).toISOString() : undefined}>{transactionDate(transaction.createdAt)}</time>
                       <strong className="author-transaction-amount">+{amount(transaction.amount)} jeton</strong>
                     </article>
-                  )) : <p className="author-history-empty">Henüz kazanç işlemi yok.</p>}
+                  );
+                  }) : <p className="author-history-empty">Henüz kazanç işlemi yok.</p>}
                 </div>
               </section>
 
