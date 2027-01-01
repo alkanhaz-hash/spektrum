@@ -9,6 +9,7 @@
 - [Firebase yükleme engelleri](firebase-storage-availability.md) — quota-exceeded yalnızca alan doluluğu değildir; faturalandırma ve plan durumunu da kontrol et.
 - [Android Google girişi](android-google-sign-in.md) — sessiz cancelled sonucu gerçek iptal olmayabilir; web başarısı Play girişini doğrulamaz.
 - [Expo önizleme izleyicisi](expo-preview-watchers.md) — test görsellerinin geçici kopya dizinleri Metro izleyicisini düşürebilir; uygulama kaynaklarından ayrı tut.
+- [Expo güvenli bağımlılık güncellemeleri](expo-dependency-security-overrides.md) — genel güvenlik override'ları Metro ve Babel uyumluluğunu bozabilir; önizlemeyi de doğrula.
 - [Android ses seçimi](android-audio-picker.md) — dahili mikrofon kaydı telefonda doğrulandı; sistem dosya seçicisi ayrı doğrulanmalı.
 - [Firebase emülatör Java sürümü](firebase-emulator-java.md) — Firebase CLI emülatör testleri JDK 21+ ister; GraalVM modülü Java 19 sağlayabildiğinden sürümü doğrula.
 - [İçerik moderasyon politikası](content-moderation-policy.md) — temiz bulunan içerikler otomatik yayımlanır; yalnızca risk işaretlenenler insan moderatör kuyruğuna girer.
