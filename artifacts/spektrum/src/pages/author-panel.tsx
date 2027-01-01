@@ -6,6 +6,7 @@ import {
   applyAsAuthor, boostStory, getAuthorPanel, getMe, getMoneyConfig, requestPayout,
   type AuthorPanel, type AuthorStatus, type MoneyConfig,
 } from "@/lib/monetization";
+import { newestTransactions, transactionDate, transactionSource } from "@/components/author-dashboard/earnings";
 import "@/components/author-dashboard/author-dashboard.css";
 
 const PAYOUT_LABEL: Record<string, string> = { pending: "İnceleniyor", paid: "Ödendi", rejected: "Reddedildi" };
@@ -145,11 +146,12 @@ export default function AuthorPanelPage() {
 
               <section className="author-overview">
                 {sectionTitle("GENEL BAKIŞ", "Okurla kurduğun bağ", <span className="author-period-label">TÜM ZAMANLAR</span>)}
-                <div className="author-metrics author-metrics-four">
+                <div className="author-metrics author-metrics-five">
                   {metric("Toplam okunma", number(panel.totalReads), "Hikâyelerinin toplamı", true)}
-                  {metric("Beğeni", number(panel.totalLikes), "Tüm kitaplarda")}
+                   {metric("Hikâye beğenisi", number(panel.totalLikes), "Hikâye düzeyinde")}
+                   {metric("Bölüm beğenisi", number(panel.totalChapterLikes), "Bölümlerin toplamı")}
                   {metric("Yorum", number(panel.totalComments), "Okur sohbetleri")}
-                  {metric("Ücretli açılış", number(panel.wallet.paidReads), "Tüm zamanlar")}
+                   {metric("Ücretli açılış", number(panel.wallet.paidReads), "Tüm zamanlar")}
                 </div>
               </section>
 
@@ -161,6 +163,12 @@ export default function AuthorPanelPage() {
                   {metric("Tamamlanan okuma", number(panel.period.completedCount), `%${amount(panel.period.completionRate)} tamamlama`)}
                   {metric("Aktif okuma", formatDuration(panel.period.activeSeconds), panel.period.truncated ? "Veri kısmi olabilir" : `${number(panel.period.paidUnlocks)} ücretli açılış`)}
                   {metric("Dönem kazancı", `${amount(panel.period.earnedJetons)} jeton`, `Referans: ${amount(panel.period.referralEarnedJetons)} jeton`, true)}
+                </div>
+                <div className="author-money-grid" style={{ marginTop: 10 }}>
+                  <div className="author-money-cell"><span>Bölüm satışları</span><strong>{amount(panel.period.chapterSalesJetons)} jeton</strong></div>
+                  <div className="author-money-cell"><span>Haftalık oy ödülleri</span><strong>{amount(panel.period.weeklyPrizeJetons)} jeton</strong></div>
+                  <div className="author-money-cell"><span>Davet komisyonları</span><strong>{amount(panel.period.referralEarnedJetons)} jeton</strong></div>
+                  <div className="author-money-cell"><span>Diğer krediler</span><strong>{amount(panel.period.otherEarnedJetons)} jeton</strong></div>
                 </div>
                 {panel.period.truncated && <p className="author-data-note">Bu döneme ait okuma verilerinin bir bölümü henüz işleniyor olabilir.</p>}
               </section>
@@ -176,14 +184,53 @@ export default function AuthorPanelPage() {
                 <div className="author-wallet-side"><span>ÖMÜR BOYU KAZANÇ</span><strong>{amount(panel.wallet.lifetimeEarned)} jeton</strong><span>Satın alınan bakiye: {amount(panel.wallet.purchased)} jeton</span><Link href="/jetonlar" className="author-text-link">Jetonlarım <b>↗</b></Link></div>
               </section>
 
+              <section className="author-money-section" aria-labelledby="author-earnings-title">
+                {sectionTitle("KAZANÇLAR", "Gelir dökümü")}
+                <p className="author-explainer" id="author-earnings-title">Tüm tutarlar jetondur. Satın alınan jetonlar kazanç toplamına dahil değildir.</p>
+                <div className="author-money-grid">
+                  <div className="author-money-cell"><span>Kullanılabilir kazanç</span><strong>{amount(panel.earnings.availableJetons)} jeton</strong><small>Ödeme talebinde kullanılabilir</small></div>
+                  <div className="author-money-cell"><span>Ömür boyu kazanılan</span><strong>{amount(panel.earnings.lifetimeEarnedJetons)} jeton</strong><small>Toplam kredilenen gelir</small></div>
+                  <div className="author-money-cell"><span>Bekleyen ödeme</span><strong>{amount(panel.earnings.pendingPayoutJetons)} jeton</strong><small>Ayrı ödeme süreci</small></div>
+                  <div className="author-money-cell"><span>Ödenmiş toplam</span><strong>{amount(panel.earnings.paidPayoutJetons)} jeton</strong><small>Ödeme geçmişindeki tutar</small></div>
+                </div>
+                <div className="author-money-grid" style={{ marginTop: 10 }}>
+                  <div className="author-money-cell"><span>Bölüm satışları</span><strong>{amount(panel.earnings.chapterSalesJetons)} jeton</strong></div>
+                  <div className="author-money-cell"><span>Haftalık oy ödülleri</span><strong>{amount(panel.earnings.weeklyPrizeJetons)} jeton</strong></div>
+                  <div className="author-money-cell"><span>Davet komisyonları</span><strong>{amount(panel.earnings.referralCommissionJetons)} jeton</strong></div>
+                  <div className="author-money-cell"><span>Diğer krediler</span><strong>{amount(panel.earnings.otherEarnedJetons)} jeton</strong></div>
+                </div>
+                <p className="author-money-callout">Bekleyen ve ödenmiş ödeme tutarları ayrı toplamlar olarak gösterilir; <strong>kullanılabilir bakiyeye eklenmez.</strong></p>
+                <div className="author-transaction-list" aria-label="Kazanç işlemleri">
+                  {newestTransactions(panel.earnings.transactions).length ? newestTransactions(panel.earnings.transactions).map(transaction => (
+                    <article className="author-transaction" key={transaction.id}>
+                      <div><span className="author-transaction-source">{transactionSource(transaction.type, transaction.title)}</span>
+                        {transaction.title && transactionSource(transaction.type) !== transaction.title && <span className="author-transaction-title">{transaction.title}</span>}
+                      </div>
+                      <time className="author-transaction-date" dateTime={transaction.createdAt > 0 ? new Date(transaction.createdAt).toISOString() : undefined}>{transactionDate(transaction.createdAt)}</time>
+                      <strong className="author-transaction-amount">+{amount(transaction.amount)} jeton</strong>
+                    </article>
+                  )) : <p className="author-history-empty">Henüz kazanç işlemi yok.</p>}
+                </div>
+              </section>
+
               <section className="author-books">
                 {sectionTitle("KÜTÜPHANEN", "Hikâyelerin", <Link href="/write" className="author-text-link">Yeni hikâye yaz <b>＋</b></Link>)}
                 {panel.stories.length === 0 ? <div className="author-empty"><span className="author-empty-mark">—</span><h3>İlk hikâyen için boş bir sayfa.</h3><p>Yazmaya başla; okur istatistiklerin burada görünecek.</p><Link href="/write" className="author-button author-button-small">Hikâye oluştur</Link></div> : (
                   <div className="author-book-list">{panel.stories.map((story, index) => <article key={story.id} className="author-book">
                     <div className="author-book-index">{String(index + 1).padStart(2, "0")}</div>
                     <div className="author-book-main"><div className="author-book-title"><h3>{story.title}</h3><span className={`author-book-status status-${story.status}`}>{story.status === "published" ? "Yayımlanıyor" : story.status === "completed" ? "Tamamlandı" : story.status === "draft" ? "Taslak" : story.status}</span></div><p>{story.chapterCount} bölüm <i>·</i> {story.paidChapterCount} ücretli bölüm <i>·</i> {number(story.paidReads)} ücretli açılış <i>·</i> {amount(story.earned)} jeton toplam</p>
-                      <div className="author-book-stats"><div><b>{number(story.readCount)}</b><span>Okunma</span></div><div><b>{number(story.likeCount)}</b><span>Beğeni</span></div><div><b>{number(story.commentCount)}</b><span>Yorum</span></div><div><b>{number(story.periodPaidReads)}</b><span>{days} günde açılış</span></div><div><b>{amount(story.periodEarned)}</b><span>{days} günde jeton</span></div></div>
+                       <div className="author-book-stats"><div><b>{number(story.readCount)}</b><span>Okunma</span></div><div><b>{number(story.likeCount)}</b><span>Hikâye beğenisi</span></div><div><b>{number(story.chapterLikeCount)}</b><span>Bölüm beğenisi</span></div><div><b>{number(story.commentCount)}</b><span>Yorum</span></div><div><b>{number(story.periodPaidReads)}</b><span>{days} günde açılış</span></div><div><b>{amount(story.periodEarned)}</b><span>{days} günde jeton</span></div></div>
                       <div className="author-reading-line"><span>Okuma: {number(story.reading.visitCount)} ziyaret · {number(story.reading.sessionCount)} oturum · %{amount(story.reading.completionRate)} tamamlanma</span>{story.reading.truncated && <small>Veri kısmi</small>}</div>
+                       <div className="author-chapter-summary"><strong>{number(story.chapterLikeCount)}</strong> bölüm beğenisi · bölüm bazında</div>
+                       {story.chapters.length ? <div className="author-chapter-list" aria-label={`${story.title} bölüm istatistikleri`}>
+                         {[...story.chapters].sort((a, b) => a.order - b.order).map(chapter => <div className="author-chapter-row" key={chapter.id}>
+                           <div className="author-chapter-name">{chapter.title}<small>Bölüm {number(chapter.order)} · {chapter.status === "published" ? "Yayımlanıyor" : chapter.status === "draft" ? "Taslak" : chapter.status}</small></div>
+                           <div className="author-chapter-value"><b>{number(chapter.likeCount)}</b>Beğeni</div>
+                           <div className="author-chapter-value"><b>{number(chapter.readCount)}</b>Okunma</div>
+                           <div className="author-chapter-value"><b>{number(chapter.paidReads)}</b>Ücretli açılış</div>
+                           <div className="author-chapter-value"><b>{amount(chapter.earned)}</b>Jeton</div>
+                         </div>)}
+                       </div> : <p className="author-chapter-empty">Bu hikâye için henüz bölüm istatistiği yok.</p>}
                     </div>
                     <div className="author-book-actions"><Link href={`/write/${story.id}`} className="author-text-link">Bölümler <b>↗</b></Link><Link href={`/reading-stats/${story.id}`} className="author-text-link">Detaylı okuma <b>↗</b></Link>
                       {story.boostedUntil ? <span className="author-boosted">Öne çıkarılıyor · {new Date(story.boostedUntil).toLocaleDateString("tr-TR")}</span> : ["published", "completed"].includes(story.status) && <button className="author-boost-button" disabled={busy} onClick={() => { if (window.confirm(`"${story.title}" ${config.boostDays} gün boyunca ${config.boostCost} jetonla öne çıkarılsın mı?`)) void run(() => boostStory(story.id)); }}>Öne çıkar · {config.boostCost} jeton</button>}
@@ -200,7 +247,8 @@ export default function AuthorPanelPage() {
                 </section>
                 <section className="author-payout">
                   <p className="author-eyebrow">ÖDEME</p><h2>Jetonlarını bozdur.</h2><p>En az {number(config.minPayoutJetons)} kazanılmış jeton, 18 yaş ve kendi adına kayıtlı TR IBAN gerekir.</p>
-                  <form onSubmit={event => { event.preventDefault(); void run(async () => { await requestPayout({ jetons: amountToPay, fullName, iban, requestId }); setJetons(""); setRequestId(crypto.randomUUID()); }); }}>
+                   <p className="author-payout-balance-note">Kullanılabilir: {amount(panel.earnings.availableJetons)} jeton · Bekleyen talep: {amount(panel.earnings.pendingPayoutJetons)} jeton · Daha önce ödenen: {amount(panel.earnings.paidPayoutJetons)} jeton. Bekleyen veya ödenmiş tutarlar yeni talep bakiyesine eklenmez.</p>
+                   <form onSubmit={event => { event.preventDefault(); void run(async () => { await requestPayout({ jetons: amountToPay, fullName, iban, requestId }); setJetons(""); setRequestId(crypto.randomUUID()); }); }}>
                     <label>Jeton miktarı<input inputMode="numeric" value={jetons} onChange={e => setJetons(e.target.value.replace(/\D/g, ""))} placeholder={`En az ${number(config.minPayoutJetons)}`} /></label>
                     <label>Hesap sahibi<input value={fullName} onChange={e => setFullName(e.target.value)} placeholder="Ad soyad" /></label>
                     <label>TR IBAN<input value={iban} onChange={e => setIban(e.target.value.toLocaleUpperCase("tr-TR"))} placeholder="TR00 0000 0000 0000 0000 0000 00" /></label>

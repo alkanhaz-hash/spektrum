@@ -13,3 +13,4 @@
 - [Firebase emülatör Java sürümü](firebase-emulator-java.md) — Firebase CLI emülatör testleri JDK 21+ ister; GraalVM modülü Java 19 sağlayabildiğinden sürümü doğrula.
 - [İçerik moderasyon politikası](content-moderation-policy.md) — temiz bulunan içerikler otomatik yayımlanır; yalnızca risk işaretlenenler insan moderatör kuyruğuna girer.
 - [Chapter deletion policy](chapter-deletion-policy.md) — authors may delete their own published and paid chapters, with clear reader-access warnings.
+- [Story/Status terminology](story-status-terminology.md) — in this project “Story özelliği” means the temporary 24-hour Status flow, not serialized books.

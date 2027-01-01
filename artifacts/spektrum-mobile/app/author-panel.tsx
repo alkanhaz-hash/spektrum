@@ -19,6 +19,16 @@ const duration = (seconds: number) => {
   const minutes = Math.floor((seconds % 3600) / 60);
   return hours ? `${hours} sa ${minutes} dk` : `${minutes} dk`;
 };
+const transactionSource = (type: string) => {
+  const normalized = type.toLocaleLowerCase("tr-TR").replace(/[_\s-]/g, "");
+  if (normalized.includes("chapter") || normalized.includes("sale") || normalized.includes("unlock") || normalized.includes("bölüm")) return "Bölüm satışı kazancı";
+  if (normalized.includes("weekly") || normalized.includes("prize") || normalized.includes("vote") || normalized.includes("hafta")) return "Haftalık oy ödülü";
+  if (normalized.includes("referral") || normalized.includes("commission") || normalized.includes("davet")) return "Davet komisyonu";
+  return "Diğer kredi";
+};
+const transactionDate = (timestamp: number) => new Date(timestamp).toLocaleString("tr-TR", {
+  year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit",
+});
 
 export default function AuthorPanelScreen() {
   const colors = useColors();
@@ -36,6 +46,7 @@ export default function AuthorPanelScreen() {
   const [fullName, setFullName] = useState("");
   const [iban, setIban] = useState("");
   const [requestId, setRequestId] = useState(newRequestId);
+  const [expandedStories, setExpandedStories] = useState<string[]>([]);
 
   const load = useCallback(async (period: 7 | 30 | 90 = days) => {
     if (!user) { setLoading(false); return; }
@@ -181,7 +192,8 @@ export default function AuthorPanelScreen() {
             {sectionHead("GENEL BAKIŞ", "Okurla kurduğun bağ")}
             <View style={[panelSurface, { flexDirection: "row", flexWrap: "wrap", columnGap: 10, rowGap: 2 }]}>
               {metric("Toplam okunma", money(panel.totalReads), "Tüm hikâyeler")}
-              {metric("Beğeni", money(panel.totalLikes), "Toplam")}
+              {metric("Hikâye beğenisi", money(panel.totalLikes), "Hikâye düzeyinde")}
+              {metric("Bölüm beğenisi", money(panel.totalChapterLikes), "Bölümlerin toplamı")}
               {metric("Yorum", money(panel.totalComments), "Okur sohbetleri")}
               {metric("Ücretli açılış", money(panel.wallet.paidReads), "Tüm zamanlar")}
             </View>
@@ -198,7 +210,40 @@ export default function AuthorPanelScreen() {
                 {metric("Aktif okuma", duration(panel.period.activeSeconds), panel.period.truncated ? "Veri kısmi olabilir" : `${money(panel.period.paidUnlocks)} ücretli açılış`)}
                 {metric("Dönem kazancı", `${precise(panel.period.earnedJetons)} jeton`, `Referans: ${precise(panel.period.referralEarnedJetons)}`)}
               </View>
+              <View style={[panelSurface, { flexDirection: "row", flexWrap: "wrap", columnGap: 10, rowGap: 2 }]}>
+                {metric("Bölüm satışları", `${precise(panel.period.chapterSalesJetons)} jeton`)}
+                {metric("Haftalık oy ödülleri", `${precise(panel.period.weeklyPrizeJetons)} jeton`)}
+                {metric("Davet komisyonları", `${precise(panel.period.referralEarnedJetons)} jeton`)}
+                {metric("Diğer krediler", `${precise(panel.period.otherEarnedJetons)} jeton`)}
+              </View>
               {panel.period.truncated && <Text style={[tiny, { color: colors.destructive, marginTop: 8 }]}>Bu döneme ait okuma verilerinin bir bölümü henüz işleniyor olabilir.</Text>}
+            </View>
+
+            {sectionHead("KAZANÇLAR", "Gelir dökümü")}
+            <Text style={[tiny, { marginBottom: 3 }]}>Tüm tutarlar jetondur. Satın alınan jetonlar kazanç toplamına dahil değildir.</Text>
+            <View style={[panelSurface, { flexDirection: "row", flexWrap: "wrap", columnGap: 10, rowGap: 2 }]}>
+              {metric("Kullanılabilir kazanç", `${precise(panel.earnings.availableJetons)} jeton`, "Ödeme talebinde kullanılabilir")}
+              {metric("Ömür boyu kazanılan", `${precise(panel.earnings.lifetimeEarnedJetons)} jeton`, "Toplam kredilenen gelir")}
+              {metric("Bekleyen ödeme", `${precise(panel.earnings.pendingPayoutJetons)} jeton`, "Ayrı ödeme süreci")}
+              {metric("Ödenmiş toplam", `${precise(panel.earnings.paidPayoutJetons)} jeton`, "Ödeme geçmişindeki tutar")}
+              {metric("Bölüm satışları", `${precise(panel.earnings.chapterSalesJetons)} jeton`)}
+              {metric("Haftalık oy ödülleri", `${precise(panel.earnings.weeklyPrizeJetons)} jeton`)}
+              {metric("Davet komisyonları", `${precise(panel.earnings.referralCommissionJetons)} jeton`)}
+              {metric("Diğer krediler", `${precise(panel.earnings.otherEarnedJetons)} jeton`)}
+            </View>
+            <Text style={[tiny, { backgroundColor: colors.card, padding: 12, borderRadius: 10 }]}>Bekleyen ve ödenmiş tutarlar bilgi amaçlıdır; kullanılabilir bakiyeye eklenmez. Kullanılabilir bakiye bunları yansıtan ayrı cüzdan tutarıdır.</Text>
+            <View style={[panelSurface, { marginTop: 2 }]}>
+              <Text style={[text, { fontSize: 16 }]}>Kazanç işlemleri</Text>
+              {[...panel.earnings.transactions].sort((a, b) => b.createdAt - a.createdAt).length ? [...panel.earnings.transactions].sort((a, b) => b.createdAt - a.createdAt).map(transaction => (
+                <View key={transaction.id} style={{ flexDirection: "row", justifyContent: "space-between", gap: 10, borderTopWidth: 1, borderColor: colors.border, paddingTop: 10 }}>
+                  <View style={{ flex: 1, gap: 3 }}>
+                    <Text style={[text, { fontSize: 12 }]}>{transactionSource(transaction.type)}</Text>
+                    {transaction.title && transaction.title !== transactionSource(transaction.type) ? <Text style={tiny}>{transaction.title}</Text> : null}
+                    <Text style={tiny}>{transactionDate(transaction.createdAt)}</Text>
+                  </View>
+                  <Text style={{ color: green, fontSize: 12, fontFamily: "Inter_700Bold" }}>+{precise(transaction.amount)} jeton</Text>
+                </View>
+              )) : <Text style={tiny}>Henüz kazanç işlemi yok.</Text>}
             </View>
 
             <View style={[panelSurface, { padding: 0, overflow: "hidden", gap: 0, marginTop: 8 }]}>
@@ -242,10 +287,29 @@ export default function AuthorPanelScreen() {
                   <Text style={tiny}>{story.chapterCount} bölüm · {story.paidChapterCount} ücretli · {money(story.paidReads)} ücretli açılış · {precise(story.earned)} jeton toplam</Text>
                   <View style={{ flexDirection: "row", flexWrap: "wrap", borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.border, paddingVertical: 11, rowGap: 11, marginTop: 3 }}>
                     {[
-                      ["Okunma", money(story.readCount)], ["Beğeni", money(story.likeCount)], ["Yorum", money(story.commentCount)],
+                       ["Okunma", money(story.readCount)], ["Hikâye beğenisi", money(story.likeCount)], ["Bölüm beğenisi", money(story.chapterLikeCount)],
+                       ["Yorum", money(story.commentCount)],
                       [`${days}g açılış`, money(story.periodPaidReads)], [`${days}g jeton`, precise(story.periodEarned)],
                     ].map(([label, value]) => <View key={label} style={{ width: "33.33%", gap: 3 }}><Text style={[text, { fontSize: 14 }]}>{value}</Text><Text style={{ color: colors.mutedForeground, fontSize: 9 }}>{label}</Text></View>)}
                   </View>
+                  <TouchableOpacity
+                    onPress={() => setExpandedStories(current => current.includes(story.id) ? current.filter(id => id !== story.id) : [...current, story.id])}
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: expandedStories.includes(story.id) }}
+                    style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 8 }}
+                  >
+                    <Text style={[text, { fontSize: 12 }]}>Bölüm bazında beğeni ve kazanç</Text>
+                    <Feather name={expandedStories.includes(story.id) ? "chevron-up" : "chevron-down"} size={16} color={green} />
+                  </TouchableOpacity>
+                  {expandedStories.includes(story.id) ? story.chapters.length ? [...story.chapters].sort((a, b) => a.order - b.order).map(chapter => (
+                    <View key={chapter.id} style={{ borderTopWidth: 1, borderColor: colors.border, paddingVertical: 10, gap: 7 }}>
+                      <Text style={[text, { fontSize: 12, lineHeight: 17 }]}>{chapter.title}</Text>
+                      <Text style={tiny}>Bölüm {money(chapter.order)} · {chapter.status === "published" ? "Yayımlanıyor" : chapter.status === "draft" ? "Taslak" : chapter.status}</Text>
+                      <View style={{ flexDirection: "row", flexWrap: "wrap", rowGap: 8 }}>
+                        {[[money(chapter.likeCount), "Beğeni"], [money(chapter.readCount), "Okunma"], [money(chapter.paidReads), "Ücretli açılış"], [precise(chapter.earned), "Jeton"]].map(([value, label]) => <View key={label} style={{ width: "50%", gap: 2 }}><Text style={[text, { fontSize: 13 }]}>{value}</Text><Text style={tiny}>{label}</Text></View>)}
+                      </View>
+                    </View>
+                  )) : <Text style={tiny}>Bu hikâye için henüz bölüm istatistiği yok.</Text> : null}
                   <Text style={tiny}>Okuma: {money(story.reading.visitCount)} ziyaret · {money(story.reading.sessionCount)} oturum · %{precise(story.reading.completionRate)} tamamlanma{story.reading.truncated ? " · Veri kısmi" : ""}</Text>
                   <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, paddingTop: 2 }}>
                     <Button label="Bölümler" outline onPress={() => router.push({ pathname: "/story-manage/[id]", params: { id: story.id } })} />
@@ -271,6 +335,7 @@ export default function AuthorPanelScreen() {
               <Text style={{ color: green, fontSize: 9, letterSpacing: 1.6, fontFamily: "Inter_700Bold" }}>ÖDEME</Text>
               <Text style={[text, { fontSize: 21 }]}>Jetonlarını bozdur.</Text>
               <Text style={muted}>En az {money(config.minPayoutJetons)} kazanılmış jeton, 18 yaş ve kendi adına kayıtlı TR IBAN gerekir.</Text>
+              <Text style={[tiny, { backgroundColor: colors.primary + "12", padding: 11, borderRadius: 9 }]}>Kullanılabilir: {precise(panel.earnings.availableJetons)} jeton · Bekleyen talep: {precise(panel.earnings.pendingPayoutJetons)} jeton · Daha önce ödenen: {precise(panel.earnings.paidPayoutJetons)} jeton. Bekleyen veya ödenmiş tutarlar yeni talep bakiyesine eklenmez.</Text>
               <TextInput style={input} value={jetons} onChangeText={value => setJetons(value.replace(/\D/g, ""))} keyboardType="number-pad" placeholder="Jeton miktarı" placeholderTextColor={colors.mutedForeground} />
               <TextInput style={input} value={fullName} onChangeText={setFullName} placeholder="IBAN sahibinin adı soyadı" placeholderTextColor={colors.mutedForeground} />
               <TextInput style={input} value={iban} onChangeText={setIban} autoCapitalize="characters" autoCorrect={false} placeholder="TR00 0000 0000 0000 0000 0000 00" placeholderTextColor={colors.mutedForeground} />

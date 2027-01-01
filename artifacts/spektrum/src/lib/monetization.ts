@@ -19,13 +19,21 @@ export type AuthorShareInfo = {
   firstYearEndsAt: number | null; special: boolean; reviewRequired: boolean;
 };
 export type AuthorPanel = {
-  wallet: Wallet; share: AuthorShareInfo; totalReads: number; totalLikes: number; totalComments: number;
+  wallet: Wallet; share: AuthorShareInfo; totalReads: number; totalLikes: number; totalChapterLikes: number; totalComments: number;
   period: { days: 7 | 30 | 90; visitCount: number; sessionCount: number; completedCount: number;
     completionRate: number; activeSeconds: number; truncated: boolean; paidUnlocks: number;
-    earnedJetons: number; referralEarnedJetons: number };
+    earnedJetons: number; chapterSalesJetons: number; weeklyPrizeJetons: number;
+    referralEarnedJetons: number; otherEarnedJetons: number };
+  earnings: { availableJetons: number; lifetimeEarnedJetons: number; chapterSalesJetons: number;
+    weeklyPrizeJetons: number; referralCommissionJetons: number; otherEarnedJetons: number;
+    pendingPayoutJetons: number; paidPayoutJetons: number;
+    transactions: { id: string; type: string; amount: number; title?: string; createdAt: number;
+      storyId?: string; chapterId?: string; weekId?: string }[] };
   referrals: { code: string; referredUsers: number; approvedAuthors: number; commissionPercent: number; commissionJetons: number };
   stories: { id: string; title: string; status: string; readCount: number; chapterCount: number;
-    likeCount: number; commentCount: number; paidChapterCount: number; paidReads: number;
+    likeCount: number; chapterLikeCount: number; chapters: { id: string; title: string; order: number;
+      status: string; readCount: number; likeCount: number; paidReads: number; earned: number }[];
+    commentCount: number; paidChapterCount: number; paidReads: number;
     earned: number; periodPaidReads: number; periodEarned: number;
     reading: { visitCount: number; sessionCount: number; completedCount: number; completionRate: number;
       activeSeconds: number; truncated: boolean }; boostedUntil: number | null }[];
@@ -72,6 +80,11 @@ export const getAuthorPanel = (days: 7 | 30 | 90 = 30) =>
 export const attributeReferralCode = (code: string) =>
   call<{ linked: boolean; alreadyLinked: boolean }>("/monetization/referrals/attribute", { code });
 export const getChapterContent = (chapterId: string) => call<ChapterContent>(`/chapters/${encodeURIComponent(chapterId)}/content`);
+export type ChapterLikeInfo = { chapterId: string; likeCount: number; isLiked: boolean };
+export const getChapterLikeInfo = (chapterId: string) =>
+  call<ChapterLikeInfo>(`/chapters/${encodeURIComponent(chapterId)}/likes`);
+export const setChapterLike = (chapterId: string, liked: boolean) =>
+  call<ChapterLikeInfo>(`/chapters/${encodeURIComponent(chapterId)}/likes`, { liked });
 export const unlockChapter = (chapterId: string, price: number) => call<{ charged: number }>("/monetization/unlock", { chapterId, price });
 export const boostStory = (storyId: string) => call<{ boostedUntil: number }>("/monetization/boost", { storyId });
 export const getBoostedStories = () => call<{ stories: BoostedStory[] }>("/monetization/boosted");

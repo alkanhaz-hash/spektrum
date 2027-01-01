@@ -147,6 +147,7 @@ test("real Firestore rules deny ballot and tally reads/lists/writes to all clien
     for (const path of [
       `weeklyStoryBallots/${week}_${f.accounts.reader.uid}`, "weeklyStoryBallots",
       `weeklyStoryVotes/${week}/tallies/${f.storyId}`, `weeklyStoryVotes/${week}/tallies`,
+      `chapterLikes/${f.storyId}_${f.accounts.reader.uid}`,
     ]) {
       assert.equal((await fetch(`${root}/${path}`, { headers })).status, 403, `${role} read ${path}`);
       if (path.split("/").length % 2 === 0) {

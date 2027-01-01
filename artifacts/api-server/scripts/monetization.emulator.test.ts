@@ -6,6 +6,7 @@ import { createFixture } from "./weekly-voting-fixture.mjs";
 import { createMonetizationRouter } from "../src/routes/monetization";
 import { createChapterPublishRouter } from "../src/routes/chapter-publish";
 import { createChapterManagementRouter } from "../src/routes/chapter-management";
+import { createChapterLikesRouter } from "../src/routes/chapter-likes";
 import { authorShare, authorShareInfo, referralCommissionForEarnedAmount } from "../src/lib/monetization";
 
 let f: any, server: any, base = "";
@@ -23,6 +24,7 @@ before(async () => {
   app.use("/api", createMonetizationRouter({ ...services, fetch: fakeStore as typeof fetch }));
   app.use("/api", createChapterPublishRouter(services));
   app.use("/api", createChapterManagementRouter(services));
+  app.use("/api", createChapterLikesRouter(services));
   server = app.listen(0, "127.0.0.1");
   await new Promise(resolve => server.once("listening", resolve));
   base = `http://127.0.0.1:${server.address().port}/api`;
@@ -38,6 +40,39 @@ async function call(role: string | null, path: string, body?: unknown) {
   return { status: response.status, data: await response.json() as any };
 }
 const text = Array.from({ length: 150 }, (_, i) => `kelime${i}`).join(" ");
+
+test("chapter likes are authenticated, unique per reader, reversible, and separate from comment likes", async () => {
+  const storyId = f.storyId;
+  const chapterId = `like_test_${Date.now().toString(36)}`;
+  await f.db.doc(`stories/${storyId}`).update({ status: "published" });
+  await f.db.doc(`chapters/${chapterId}`).set({
+    storyId, title: "Beğeni testi", order: 1, status: "published", readCount: 0, likeCount: 0,
+  });
+  const get = async (role: string | null) => {
+    const response = await fetch(`${base}/chapters/${chapterId}/likes`, {
+      headers: role ? { Authorization: `Bearer ${f.accounts[role].token}` } : {},
+    });
+    return { status: response.status, data: await response.json() as any };
+  };
+  const put = async (role: string | null, liked: boolean, extra?: Record<string, unknown>) => {
+    const response = await fetch(`${base}/chapters/${chapterId}/likes`, {
+      method: "POST", headers: { "Content-Type": "application/json", ...(role ? { Authorization: `Bearer ${f.accounts[role].token}` } : {}) },
+      body: JSON.stringify({ liked, ...extra }),
+    });
+    return { status: response.status, data: await response.json() as any };
+  };
+  assert.deepEqual(await get(null), { status: 200, data: { chapterId, likeCount: 0, isLiked: false } });
+  assert.equal((await put(null, true)).status, 401);
+  assert.equal((await put("reader", true, { userId: f.accounts.other.uid })).status, 400);
+  assert.deepEqual(await put("reader", true), { status: 200, data: { chapterId, likeCount: 1, isLiked: true } });
+  assert.deepEqual(await put("reader", true), { status: 200, data: { chapterId, likeCount: 1, isLiked: true } });
+  assert.deepEqual(await get("other"), { status: 200, data: { chapterId, likeCount: 1, isLiked: false } });
+  assert.deepEqual(await put("other", false), { status: 200, data: { chapterId, likeCount: 1, isLiked: false } });
+  assert.deepEqual(await put("reader", false), { status: 200, data: { chapterId, likeCount: 0, isLiked: false } });
+  await f.db.doc(`chapters/${chapterId}`).update({ status: "draft" });
+  assert.equal((await put("reader", true)).status, 404);
+  assert.equal((await get(null)).status, 404);
+});
 
 test("author revenue shares follow first paid publication and contract dates", () => {
   const contractEffectiveAt = 1_800_000_000_000;

@@ -14,6 +14,7 @@ import chapterPublishRouter from "./chapter-publish";
 import chapterManagementRouter from "./chapter-management";
 import monetizationRouter from "./monetization";
 import chapterMediaRouter from "./chapter-media";
+import chapterLikesRouter from "./chapter-likes";
 
 const router: IRouter = Router();
 router.use(pushRouter);
@@ -32,5 +33,6 @@ router.use(chapterPublishRouter);
 router.use(chapterManagementRouter);
 router.use(monetizationRouter);
 router.use(chapterMediaRouter);
+router.use(chapterLikesRouter);
 
 export default router;

@@ -413,6 +413,9 @@ service cloud.firestore {
     match /weeklyStoryVotes/{document=**} {
       allow read, write: if false;
     }
+    match /chapterLikes/{likeId} {
+      allow read, write: if false;
+    }
 
     // Reading-session telemetry is server-only; authors receive aggregate API reports.
     match /readingAnalytics/{document=**} {

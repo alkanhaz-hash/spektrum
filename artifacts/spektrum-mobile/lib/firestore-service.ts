@@ -58,6 +58,7 @@ export interface Chapter {
   order: number;
   wordCount: number;
   readCount: number;
+  likeCount?: number;
   status: "published" | "pending_review" | "draft" | "rejected" | "deleted";
   moderationCategories?: string[];
   rejectionReason?: string;
@@ -280,6 +281,7 @@ export async function createChapter(data: {
     ...data,
     wordCount,
     readCount: 0,
+    likeCount: 0,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });

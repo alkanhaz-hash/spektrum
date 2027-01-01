@@ -63,6 +63,7 @@ export interface Chapter {
   order: number;
   wordCount: number;
   readCount: number;
+  likeCount?: number;
   status: "published" | "pending_review" | "draft" | "rejected";
   moderationCategories?: string[];
   isPaid?: boolean;
@@ -451,6 +452,7 @@ export async function createChapter(data: Omit<Chapter, "id" | "createdAt" | "up
   const ref = await addDoc(collection(db, "chapters"), {
     ...data,
     readCount: 0,
+    likeCount: 0,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });

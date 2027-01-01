@@ -40,6 +40,7 @@
 .author-period-label { color:var(--ad-muted); font-size:9px; font-weight:700; letter-spacing:.15em; }
 .author-metrics { display:grid; border-top:1px solid var(--ad-line); border-bottom:1px solid var(--ad-line); }
 .author-metrics-four { grid-template-columns:repeat(4,1fr); }
+.author-metrics-five { grid-template-columns:repeat(5,1fr); }
 .author-metric { min-height:102px; padding:18px 20px 17px; border-right:1px solid var(--ad-line); display:flex; flex-direction:column; gap:5px; }
 .author-metric:first-child { padding-left:0; }.author-metric:last-child { border:0; }
 .author-metric span { color:var(--ad-muted); font-size:11px; }
@@ -138,10 +139,53 @@
   .author-hero-art { width:170px; height:170px; right:-18px; top:42px; opacity:.63; }.author-ring-one { width:145px; height:100px; top:36px; }.author-ring-two { width:118px; height:157px; right:16px; top:8px; }.author-art-glyph { right:40px; top:28px; font-size:105px; }.author-art-caption { font-size:6px; right:10px; bottom:8px; }
   .author-hero-footer { left:23px; right:23px; height:37px; font-size:6px; }.author-section-heading h2 { font-size:24px; }.author-section-heading { align-items:flex-end; }
   .author-metrics-four { grid-template-columns:repeat(2,1fr); }.author-metric { min-height:88px; padding:14px 12px; border-bottom:1px solid var(--ad-line); }.author-metric:nth-child(2) { border-right:0; }.author-metric:nth-child(3),.author-metric:nth-child(4) { border-bottom:0; }.author-metric:first-child { padding-left:0; }.author-metric strong { font-size:24px; }
+  .author-metrics-five { grid-template-columns:repeat(2,1fr); }
   .author-period-section { padding-top:34px; }.author-period-section .author-section-heading { flex-wrap:wrap; }.author-period-switch { width:100%; }.author-period-switch button { flex:1; }.author-metrics-period { grid-template-columns:repeat(2,1fr); }.author-metrics-period .author-metric:nth-child(2) { border-right:0; }.author-metrics-period .author-metric:nth-child(3) { border-bottom:0; }.author-metrics-period .author-metric:nth-child(4) { border-bottom:0; }
   .author-wallet { grid-template-columns:1fr; margin:30px 0 42px; }.author-wallet-main,.author-wallet-side { padding:20px; }.author-wallet-main>strong { font-size:40px; }
   .author-books .author-section-heading { align-items:center; }.author-book { grid-template-columns:25px 1fr; gap:10px; padding:19px 0; }.author-book-title h3 { font-size:20px; }.author-book-index { font-size:14px; }.author-book-main>p { line-height:1.7; }.author-book-stats { display:grid; grid-template-columns:repeat(3,1fr); row-gap:12px; }.author-book-stats div { min-width:0; padding:0 7px; }.author-book-stats div:nth-child(3n+1) { padding-left:0; border:0; }.author-book-stats b { font-size:14px; }.author-book-stats span { font-size:8px; }.author-reading-line { flex-wrap:wrap; line-height:1.5; }.author-book-actions { grid-column:2; flex-direction:row; flex-wrap:wrap; gap:12px 18px; padding-top:8px; }.author-book-actions .author-text-link { font-size:10px; }
   .author-lower-grid { grid-template-columns:1fr; gap:14px; margin-top:38px; }.author-referral,.author-payout { padding:20px; }.author-footer { font-size:8px; }.author-footer span { text-align:right; }
   .author-status-page,.author-application { padding:58px 0 40px; }.author-status-symbol { margin-bottom:32px; }.author-status-page h1,.author-application h1 { font-size:58px; }.author-lead { font-size:12px; }.author-agreement article { grid-template-columns:30px 1fr; gap:7px; }.author-agreement article p { font-size:10px; }.author-payout-row { grid-template-columns:1fr 1fr; }.author-payout-row em { text-align:right; }
   .author-skeleton-grid { grid-template-columns:repeat(2,1fr); }.author-gate { padding:70px 0; }.author-gate h1 { font-size:54px; }
+}
+
+/* Earnings clarity and chapter-level engagement */
+.author-money-section { margin: 0 0 52px; }
+.author-money-heading { margin-bottom: 17px; }
+.author-money-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); border:1px solid var(--ad-line); background:var(--ad-card); }
+.author-money-cell { padding:17px 18px; border-right:1px solid var(--ad-line); }
+.author-money-cell:last-child { border:0; }
+.author-money-cell span,.author-money-cell small { display:block; color:var(--ad-muted); font-size:10px; line-height:1.5; }
+.author-money-cell strong { display:block; margin:5px 0 2px; color:var(--ad-green); font:400 23px/1.2 Georgia,serif; }
+.author-money-callout { margin:12px 0 0; padding:12px 14px; background:#e8ece2; color:#596b60; font-size:10px; line-height:1.6; }
+.author-money-callout strong { color:var(--ad-ink); }
+.author-transaction-list { margin-top:18px; border-top:1px solid var(--ad-line); }
+.author-transaction { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:16px; align-items:center; padding:12px 2px; border-bottom:1px solid var(--ad-line); }
+.author-transaction-source { display:block; color:var(--ad-ink); font-size:11px; font-weight:800; }
+.author-transaction-title { display:block; color:var(--ad-muted); font-size:10px; margin-top:3px; }
+.author-transaction-date { color:var(--ad-muted); font:10px "DM Mono",monospace; white-space:nowrap; }
+.author-transaction-amount { color:var(--ad-green); font:700 12px "DM Mono",monospace; white-space:nowrap; }
+.author-history-empty { padding:18px 0; color:var(--ad-muted); font-size:11px; }
+.author-chapter-summary { margin-top:15px; padding-top:12px; border-top:1px dotted #d4dcd1; color:var(--ad-muted); font-size:10px; }
+.author-chapter-summary strong { color:var(--ad-ink); }
+.author-chapter-list { margin-top:9px; border-top:1px solid var(--ad-line); }
+.author-chapter-row { display:grid; grid-template-columns:minmax(0,1fr) repeat(4,minmax(66px,auto)); gap:14px; align-items:center; padding:10px 0; border-bottom:1px solid var(--ad-line); }
+.author-chapter-name { min-width:0; color:var(--ad-ink); font-size:10px; line-height:1.4; }
+.author-chapter-name small { display:block; color:var(--ad-muted); margin-top:2px; }
+.author-chapter-value { text-align:right; color:var(--ad-muted); font-size:9px; white-space:nowrap; }
+.author-chapter-value b { display:block; color:var(--ad-ink); font:400 13px Georgia,serif; margin-bottom:2px; }
+.author-chapter-empty { margin:10px 0 0; color:var(--ad-muted); font-size:10px; }
+.author-payout-balance-note { margin:10px 0 0; padding:10px 12px; border-left:2px solid var(--ad-green); background:#f3f5ed; color:var(--ad-muted); font-size:10px; line-height:1.55; }
+.author-dashboard button:focus-visible,.author-dashboard a:focus-visible,.author-dashboard input:focus-visible,.author-dashboard summary:focus-visible { outline:2px solid #b77959; outline-offset:3px; }
+@media(max-width:700px) {
+  .author-money-section { margin-bottom:38px; }
+  .author-money-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .author-money-cell { padding:13px 12px; border-bottom:1px solid var(--ad-line); }
+  .author-money-cell:nth-child(2n) { border-right:0; }
+  .author-money-cell:nth-last-child(-n+2) { border-bottom:0; }
+  .author-money-cell strong { font-size:19px; }
+  .author-transaction { grid-template-columns:minmax(0,1fr) auto; gap:5px 12px; }
+  .author-transaction-date { grid-column:1; grid-row:2; font-size:9px; }
+  .author-transaction-amount { grid-column:2; grid-row:1 / span 2; }
+  .author-chapter-row { grid-template-columns:minmax(0,1fr) repeat(2,minmax(62px,auto)); gap:9px 7px; }
+  .author-chapter-value:nth-last-child(-n+2) { display:none; }
 }

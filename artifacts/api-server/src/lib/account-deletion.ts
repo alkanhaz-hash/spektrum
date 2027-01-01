@@ -228,6 +228,26 @@ export async function deleteAccountData(uid: string): Promise<AccountDeletionRes
       )
     ).flat();
     const chapterIds = chapterRefs.map((ref) => ref.id);
+    const readerChapterLikes = await db.collection("chapterLikes").where("userId", "==", uid).get();
+    const chapterLikeCounts = new Map<string, number>();
+    for (const like of readerChapterLikes.docs) {
+      const chapterId = String(like.data().chapterId ?? "");
+      if (chapterId && !chapterIds.includes(chapterId)) {
+        chapterLikeCounts.set(chapterId, (chapterLikeCounts.get(chapterId) ?? 0) + 1);
+      }
+    }
+    const likeCountEntries = [...chapterLikeCounts];
+    for (const batch of chunks(likeCountEntries, 20)) {
+      await Promise.all(batch.map(([chapterId, removedLikes]) =>
+        db.runTransaction(async (transaction) => {
+          const chapterRef = db.collection("chapters").doc(chapterId);
+          const chapter = await transaction.get(chapterRef);
+          if (!chapter.exists) return;
+          const oldCount = Number(chapter.data()?.likeCount ?? 0);
+          transaction.update(chapterRef, { likeCount: Math.max(0, oldCount - removedLikes) });
+        }),
+      ));
+    }
 
     const commentRefs = [
       ...(await collectMatchingRefs(db, "inlineComments", "authorId", "==", uid)),
@@ -251,6 +271,10 @@ export async function deleteAccountData(uid: string): Promise<AccountDeletionRes
     progress.firestoreDocuments += await deleteByFields(db, "storyLikes", [
       { field: "userId", value: uid },
       ...storyIds.map((storyId) => ({ field: "storyId", value: storyId })),
+    ]);
+    progress.firestoreDocuments += await deleteByFields(db, "chapterLikes", [
+      { field: "userId", value: uid },
+      ...chapterIds.map((chapterId) => ({ field: "chapterId", value: chapterId })),
     ]);
     progress.firestoreDocuments += await deleteByFields(db, "talentPortfolios", [
       { field: "userId", value: uid },
@@ -429,6 +453,7 @@ export async function deleteAccountData(uid: string): Promise<AccountDeletionRes
       collectMatchingRefs(db, "anonymousQuestionIdentities", "senderUid", "==", uid),
       collectMatchingRefs(db, "anonymousQuestionIdentities", "targetUid", "==", uid),
       collectMatchingRefs(db, "storyLikes", "userId", "==", uid),
+      collectMatchingRefs(db, "chapterLikes", "userId", "==", uid),
       collectMatchingRefs(db, "follows", "followerId", "==", uid),
       collectMatchingRefs(db, "follows", "followedId", "==", uid),
       collectMatchingRefs(db, "notifications", "recipientId", "==", uid),

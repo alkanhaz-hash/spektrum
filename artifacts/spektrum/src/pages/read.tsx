@@ -1,5 +1,5 @@
 import { chapterBlocks, chapterImageUrl } from "@/lib/chapter-images";
-import { getChapterContent, getMe, unlockChapter } from "@/lib/monetization";
+import { getChapterContent, getChapterLikeInfo, getMe, setChapterLike, unlockChapter } from "@/lib/monetization";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useParams, Link, useLocation } from "wouter";
 import { useEffect, useState } from "react";
@@ -141,6 +141,9 @@ export default function ReadPage() {
   const [unlocking, setUnlocking] = useState(false);
   const [reload, setReload] = useState(0);
   const [comments, setComments] = useState<InlineComment[]>([]);
+  const [chapterLikeCount, setChapterLikeCount] = useState(0);
+  const [chapterLiked, setChapterLiked] = useState(false);
+  const [chapterLikePending, setChapterLikePending] = useState(false);
   const [loading, setLoading] = useState(true);
   const [openThread, setOpenThread] = useState<number | null>(null);
   const [showToc, setShowToc] = useState(false);
@@ -175,7 +178,10 @@ export default function ReadPage() {
 
   useEffect(() => {
     if (!storyId || !chapterId) return;
+    let active = true;
     setLoading(true);
+    setChapterLikeCount(0);
+    setChapterLiked(false);
     // Kritik: hikaye + bölüm birlikte yükle. Diğerleri başarısız olsa sayfa çökmez.
     Promise.all([
       getStory(storyId),
@@ -207,6 +213,14 @@ export default function ReadPage() {
       setStory(s);
       setChapter(visible);
       setLoading(false);
+      setChapterLikeCount(ch?.likeCount ?? 0);
+      if (ch?.status === "published" && ["published", "completed"].includes(s?.status ?? "")) {
+        getChapterLikeInfo(chapterId).then(result => {
+          if (!active) return;
+          setChapterLikeCount(result.likeCount);
+          setChapterLiked(result.isLiked);
+        }).catch(() => {});
+      }
       // Firestore kuralı isSignedIn() gerektiriyor; kullanıcı yokken
       // sessionStorage anahtarını YAZMA — auth yüklenince tekrar dener.
       if (user && ch?.status === "published" && (s?.status === "published" || s?.status === "completed")) {
@@ -235,6 +249,7 @@ export default function ReadPage() {
         setComments([]);
       }
     }).catch(() => setLoading(false));
+    return () => { active = false; };
   }, [storyId, chapterId, user?.uid, profile?.role, reload]);
 
   const unlock = async () => {
@@ -337,6 +352,24 @@ export default function ReadPage() {
     ));
   };
 
+  const handleChapterLike = async () => {
+    if (!user) {
+      toast({ title: t("Giriş gerekli"), description: t("Beğenmek için giriş yapmalısın.") });
+      return;
+    }
+    if (!chapter || isReviewPreview || lock || chapterLikePending) return;
+    setChapterLikePending(true);
+    try {
+      const next = await setChapterLike(chapter.id, !chapterLiked);
+      setChapterLikeCount(next.likeCount);
+      setChapterLiked(next.isLiked);
+    } catch {
+      toast({ title: t("Beğeni kaydedilemedi"), description: t("Bağlantını kontrol edip tekrar dene."), variant: "destructive" });
+    } finally {
+      setChapterLikePending(false);
+    }
+  };
+
   const currentIndex = allChapters.findIndex(c => c.id === chapterId);
   const prevChapter = currentIndex > 0 ? allChapters[currentIndex - 1] : null;
   const nextChapter = currentIndex < allChapters.length - 1 ? allChapters[currentIndex + 1] : null;
@@ -403,6 +436,19 @@ export default function ReadPage() {
             <span>{t("Bölüm")} {chapter.order}</span>
             <span>{chapter.wordCount.toLocaleString("tr-TR")} kelime</span>
             <div className="flex items-center gap-2 ml-auto">
+              {!isReviewPreview && !lock && (
+                <button
+                  onClick={() => void handleChapterLike()}
+                  disabled={chapterLikePending}
+                  aria-pressed={chapterLiked}
+                  aria-label={chapterLiked ? t("Bölüm beğenisini geri al") : t("Bölümü beğen")}
+                  className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors disabled:opacity-60 ${chapterLiked ? "border-rose-300/60 text-rose-500 bg-rose-500/5" : "border-border text-muted-foreground hover:text-rose-500 hover:border-rose-300/60"}`}
+                  data-testid="button-like-chapter"
+                >
+                  <Heart className={`w-3.5 h-3.5 ${chapterLiked ? "fill-current" : ""}`} />
+                  <span>{chapterLikeCount}</span>
+                </button>
+              )}
               {/* İçindekiler */}
               <div className="relative">
                 <button

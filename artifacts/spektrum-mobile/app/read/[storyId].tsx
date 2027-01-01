@@ -25,7 +25,7 @@ import ChapterImage from "@/components/ChapterImage";
 import { chapterBlocks } from "@/lib/chapter-images";
 import ChapterAudioSection from "@/components/ChapterAudioSection";
 import { Button, Card } from "@/components/MoneyUi";
-import { getChapterContent, getMe, unlockChapter } from "@/lib/monetization";
+import { getChapterContent, getChapterLikeInfo, getMe, setChapterLike, unlockChapter } from "@/lib/monetization";
 import {
   getStory,
   getChapter,
@@ -268,6 +268,9 @@ export default function ReaderScreen() {
   const [fontSizeIdx, setFontSizeIdx] = useState(0);
   const [showControls, setShowControls] = useState(true);
   const [comments, setComments] = useState<InlineComment[]>([]);
+  const [chapterLikeCount, setChapterLikeCount] = useState(0);
+  const [chapterLiked, setChapterLiked] = useState(false);
+  const [chapterLikePending, setChapterLikePending] = useState(false);
   const [selectedPara, setSelectedPara] = useState<{
     index: number;
     anchor: string;
@@ -288,7 +291,10 @@ export default function ReaderScreen() {
 
   useEffect(() => {
     if (!sid || !cid) return;
+    let active = true;
     setLoading(true);
+    setChapterLikeCount(0);
+    setChapterLiked(false);
     Promise.all([getChapter(cid), getStory(sid)])
       .then(async ([ch, currentStory]) => {
         const canReviewUnpublished = !!currentStory && !!user && (
@@ -334,13 +340,20 @@ export default function ReaderScreen() {
         setStory(currentStory);
         setAllChapters(visibleChapters);
         setComments(cms);
+        setChapterLikeCount(ch.likeCount ?? 0);
         if (ch.status === "published"
             && (currentStory.status === "published" || currentStory.status === "completed")) {
+          getChapterLikeInfo(cid).then(result => {
+            if (!active) return;
+            setChapterLikeCount(result.likeCount);
+            setChapterLiked(result.isLiked);
+          }).catch(() => {});
           incrementStoryRead(sid).catch(() => {});
         }
       })
       .catch(() => {})
       .finally(() => setLoading(false));
+    return () => { active = false; };
   }, [sid, cid, user?.uid, profile?.role, reload]);
 
   const unlock = async () => {
@@ -355,6 +368,24 @@ export default function ReaderScreen() {
     } finally {
       setUnlocking(false);
       setReload(value => value + 1);
+    }
+  };
+
+  const handleChapterLike = async () => {
+    if (!user) {
+      router.push("/auth");
+      return;
+    }
+    if (!chapter || isReviewPreview || lock || chapterLikePending) return;
+    setChapterLikePending(true);
+    try {
+      const result = await setChapterLike(chapter.id, !chapterLiked);
+      setChapterLikeCount(result.likeCount);
+      setChapterLiked(result.isLiked);
+    } catch {
+      Alert.alert(t("Beğeni kaydedilemedi"), t("Bağlantını kontrol edip tekrar dene."));
+    } finally {
+      setChapterLikePending(false);
     }
   };
 
@@ -554,6 +585,22 @@ export default function ReaderScreen() {
                   {t("Bu bölümde")} {comments.length} {t("satır arası yorum var")}
                 </Text>
               </View>
+            )}
+            {!lock && !isReviewPreview && (
+              <TouchableOpacity
+                onPress={() => void handleChapterLike()}
+                disabled={chapterLikePending}
+                accessibilityRole="button"
+                accessibilityState={{ selected: chapterLiked, disabled: chapterLikePending, busy: chapterLikePending }}
+                accessibilityLabel={chapterLiked ? t("Bölüm beğenisini geri al") : t("Bölümü beğen")}
+                testID="button-like-chapter"
+                style={{ minHeight: 44, alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 14, borderRadius: 22, borderWidth: 1, borderColor: chapterLiked ? "#ec4899" : colors.border, opacity: chapterLikePending ? 0.6 : 1 }}
+              >
+                <Feather name="heart" size={17} color={chapterLiked ? "#ec4899" : colors.mutedForeground} />
+                <Text style={{ color: chapterLiked ? "#ec4899" : colors.foreground, fontFamily: "Inter_600SemiBold", fontSize: 13 }}>
+                  {chapterLiked ? t("Bölüm beğenildi") : t("Bölümü beğen")} · {chapterLikeCount.toLocaleString("tr-TR")}
+                </Text>
+              </TouchableOpacity>
             )}
             {!!chapter.authorNote?.trim() && (!lock || isReviewPreview) && (
               <View style={[styles.authorNote, { backgroundColor: colors.primary + "0D", borderColor: colors.primary + "30" }]}>

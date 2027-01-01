@@ -129,21 +129,67 @@ export function createMonetizationRouter(services: {
       .reduce((sum, entry) => sum + Number(entry.amount ?? 0), 0);
     const earnings = history.docs.map(doc => doc.data()).filter(entry => entry.type === "earn");
     const periodEarnings = earnings.filter(entry => millis(entry.createdAt) >= since && millis(entry.createdAt) <= now);
+    const allCredits = history.docs.map(doc => Object.assign({ id: doc.id }, doc.data()) as {
+      id: string; type?: unknown; amount?: unknown; createdAt?: unknown; title?: unknown;
+      storyId?: unknown; chapterId?: unknown; weekId?: unknown;
+    })
+      .filter(entry => Number(entry.amount) > 0 && entry.type !== "purchase");
+    const periodCredits = allCredits.filter(entry => millis(entry.createdAt) >= since && millis(entry.createdAt) <= now);
+    const sumCredits = (entries: typeof allCredits) =>
+      entries.reduce((sum, entry) => sum + Number(entry.amount ?? 0), 0);
+    const earningTransactions = allCredits
+      .map(entry => ({
+        id: entry.id,
+        type: String(entry.type ?? "earn"),
+        amount: Number(entry.amount ?? 0),
+        title: typeof entry.title === "string" ? entry.title : undefined,
+        createdAt: millis(entry.createdAt),
+        storyId: typeof entry.storyId === "string" ? entry.storyId : undefined,
+        chapterId: typeof entry.chapterId === "string" ? entry.chapterId : undefined,
+        weekId: typeof entry.weekId === "string" ? entry.weekId : undefined,
+      }))
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .slice(0, 50);
+    const payoutRows = payouts.docs.map(doc => {
+      const value = doc.data();
+      return { id: doc.id, jetons: Number(value.jetons ?? 0), tryAmount: Number(value.tryAmount ?? 0), status: String(value.status ?? "pending"), createdAt: millis(value.createdAt) };
+    });
+    const payoutTotal = (status: string) =>
+      payoutRows.filter(item => item.status === status).reduce((sum, item) => sum + item.jetons, 0);
     const rows = (await Promise.all(stories.docs.map(async doc => {
       const story = doc.data();
       const sales = earnings.filter(entry => entry.storyId === doc.id);
       const periodSales = periodEarnings.filter(entry => entry.storyId === doc.id);
       const boostedUntil = millis(boosts.docs.find(boost => boost.id === doc.id)?.data().boostedUntil);
-      const sessionsSnap = await db.collection(`readingAnalytics/${doc.id}/sessions`)
-        .where("startedAt", ">=", since).orderBy("startedAt", "desc").limit(5001).get();
+      const [sessionsSnap, chaptersSnap] = await Promise.all([
+        db.collection(`readingAnalytics/${doc.id}/sessions`)
+          .where("startedAt", ">=", since).orderBy("startedAt", "desc").limit(5001).get(),
+        db.collection("chapters").where("storyId", "==", doc.id).get(),
+      ]);
       const sessions = sessionsSnap.docs.map(session => session.data());
       const visits = new Set(sessions.map(session => String(session.visitId ?? "")).filter(Boolean));
       const completedSessions = sessions.filter(session => Number(session.progress ?? 0) >= 90
         && Number(session.activeSeconds ?? 0) >= 10).length;
+      const chapters = chaptersSnap.docs.map(chapterDoc => {
+        const chapter = chapterDoc.data();
+        const chapterSales = earnings.filter(entry => entry.chapterId === chapterDoc.id);
+        return {
+          id: chapterDoc.id,
+          title: typeof chapter.title === "string" ? chapter.title : "Bölüm",
+          order: Number.isSafeInteger(chapter.order) ? chapter.order : 0,
+          status: typeof chapter.status === "string" ? chapter.status : "draft",
+          readCount: Number(chapter.readCount ?? 0),
+          likeCount: Number(chapter.likeCount ?? 0),
+          paidReads: chapterSales.length,
+          earned: chapterSales.reduce((sum, entry) => sum + Number(entry.amount ?? 0), 0),
+        };
+      }).sort((a, b) => a.order - b.order);
       return {
         id: doc.id, title: story.title ?? "", status: story.status ?? "draft",
         readCount: story.readCount ?? 0, likeCount: story.likeCount ?? 0, commentCount: story.commentCount ?? 0,
         chapterCount: story.chapterCount ?? 0,
+        chapterLikeCount: chapters.reduce((sum, chapter) => sum + chapter.likeCount, 0),
+        chapters,
         paidChapterCount: paid.docs.filter(chapter => chapter.data().storyId === doc.id).length,
         paidReads: sales.length, earned: sales.reduce((sum, entry) => sum + Number(entry.amount ?? 0), 0),
         periodPaidReads: periodSales.length,
@@ -171,15 +217,33 @@ export function createMonetizationRouter(services: {
       wallet: walletOf(wallet.data()),
       totalReads: rows.reduce((sum, row) => sum + row.readCount, 0),
       totalLikes: rows.reduce((sum, row) => sum + row.likeCount, 0),
+      totalChapterLikes: rows.reduce((sum, row) => sum + row.chapterLikeCount, 0),
       totalComments: rows.reduce((sum, row) => sum + row.commentCount, 0),
       period: {
         days, ...reading,
         completionRate: reading.sessionCount ? Math.round(reading.completedCount * 1000 / reading.sessionCount) / 10 : 0,
         paidUnlocks: periodEarnings.length,
-        earnedJetons: periodEarnings.reduce((sum, entry) => sum + Number(entry.amount ?? 0), 0),
-        referralEarnedJetons: history.docs.map(doc => doc.data())
-          .filter(entry => entry.type === "referral_earn" && millis(entry.createdAt) >= since && millis(entry.createdAt) <= now)
+        earnedJetons: sumCredits(periodCredits),
+        chapterSalesJetons: periodEarnings.reduce((sum, entry) => sum + Number(entry.amount ?? 0), 0),
+        weeklyPrizeJetons: periodCredits.filter(entry => entry.type === "weekly_prize")
           .reduce((sum, entry) => sum + Number(entry.amount ?? 0), 0),
+        referralEarnedJetons: periodCredits.filter(entry => entry.type === "referral_earn")
+          .reduce((sum, entry) => sum + Number(entry.amount ?? 0), 0),
+        otherEarnedJetons: periodCredits.filter(entry => !["earn", "weekly_prize", "referral_earn"].includes(String(entry.type)))
+          .reduce((sum, entry) => sum + Number(entry.amount ?? 0), 0),
+      },
+      earnings: {
+        availableJetons: walletOf(wallet.data()).earned,
+        lifetimeEarnedJetons: walletOf(wallet.data()).lifetimeEarned,
+        chapterSalesJetons: earnings.reduce((sum, entry) => sum + Number(entry.amount ?? 0), 0),
+        weeklyPrizeJetons: allCredits.filter(entry => entry.type === "weekly_prize")
+          .reduce((sum, entry) => sum + Number(entry.amount ?? 0), 0),
+        referralCommissionJetons: referralEarnings,
+        otherEarnedJetons: allCredits.filter(entry => !["earn", "weekly_prize", "referral_earn"].includes(String(entry.type)))
+          .reduce((sum, entry) => sum + Number(entry.amount ?? 0), 0),
+        pendingPayoutJetons: payoutTotal("pending"),
+        paidPayoutJetons: payoutTotal("paid"),
+        transactions: earningTransactions,
       },
       stories: rows,
       referrals: {
@@ -189,10 +253,7 @@ export function createMonetizationRouter(services: {
         commissionPercent: AUTHOR_REFERRAL_COMMISSION_PERCENT,
          commissionJetons: Math.round(referralEarnings * 1000) / 1000,
       },
-      payouts: payouts.docs.map(doc => {
-        const value = doc.data();
-        return { id: doc.id, jetons: value.jetons, tryAmount: value.tryAmount, status: value.status, createdAt: millis(value.createdAt) };
-      }).sort((a, b) => b.createdAt - a.createdAt),
+      payouts: payoutRows.sort((a, b) => b.createdAt - a.createdAt),
     };
   }));
 
